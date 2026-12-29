@@ -1,19 +1,18 @@
 extends RefCounted
 class_name UiStyle
 
-## Interface frames in the owner's gold-and-navy style (stage 21:
-## assets/ui/*.png, built by tools/art/ui_kit.py from assets/New Sprites):
-## nine-slice panels and buttons. Panels use
-## UiStyle.panel(); buttons get UiStyle.style_button(button).
-
+## Keep the kit's nine-slice window frames. Standard controls and custom
+## rows share the same button states from the project theme.
 const PANEL := "res://assets/ui/panel.png"
 const PANEL_GOLD := "res://assets/ui/panel_gold.png"
-const TEXT := Color(0.96, 0.92, 0.82)
-const TITLE := Color(0.9, 0.79, 0.55)
-const MUTED := Color(0.78, 0.7, 0.6)
-const GOLD := Color(0.84, 0.71, 0.44)
-const SLOT_BG := Color(0.045, 0.04, 0.065, 0.98)
-const SLOT_EDGE := Color(0.39, 0.32, 0.22)
+const DISPLAY_FONT := preload("res://assets/fonts/AlegreyaSC-Medium.ttf")
+const TEXT := Color("fbf0dc")
+const TITLE := Color("ffda97")
+const MUTED := Color("b0b9ca")
+const GOLD := Color("e6bb77")
+const TEAL := Color("81e5d8")
+const SLOT_BG := Color("0b0f20fa")
+const SLOT_EDGE := Color("615346")
 
 static var _cache: Dictionary = {}
 
@@ -29,7 +28,7 @@ static func _box(path: String, margin: int, content: int) -> StyleBox:
 	var box := StyleBoxTexture.new()
 	box.texture = load(path)
 	# Keep the approved ornate frames; quiet their bright navy/gold colours.
-	box.modulate_color = Color(0.84, 0.81, 0.88, 1.0)
+	box.modulate_color = Color(0.82, 0.87, 0.99, 1.0)
 	box.texture_margin_left = margin
 	box.texture_margin_top = margin
 	box.texture_margin_right = margin
@@ -47,16 +46,11 @@ static func small_panel() -> StyleBox:
 	return _box(PANEL, 8, 5)
 
 static func button_box(state: String) -> StyleBox:
-	var box := _box("res://assets/ui/button_%s.png" % state, 4, 3)
-	if box is StyleBoxTexture:
-		(box as StyleBoxTexture).content_margin_left = 6
-		(box as StyleBoxTexture).content_margin_right = 6
-	return box
+	return ThemeDB.get_project_theme().get_stylebox(state, "Button")
 
 static func style_button(button: Button) -> void:
-	for state in ["normal", "hover", "pressed", "disabled"]:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		button.add_theme_stylebox_override(state, button_box(state))
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.add_theme_color_override("font_color", TEXT)
 	button.add_theme_color_override("font_hover_color", Color(1, 0.95, 0.75))
 	button.add_theme_color_override("font_disabled_color", MUTED * Color(1, 1, 1, 0.6))
@@ -69,10 +63,10 @@ static func small_toggle(button: Button) -> void:
 		box.set_content_margin_all(1)
 		box.set_border_width_all(1)
 		var on: bool = state.contains("pressed")
-		box.bg_color = Color(0.25, 0.19, 0.11) if on else (Color(0.1, 0.085, 0.13) if state == "hover" else SLOT_BG)
-		box.border_color = GOLD if on else SLOT_EDGE
+		box.bg_color = Color("20414b") if on else (Color("222e46") if state == "hover" else SLOT_BG)
+		box.border_color = GOLD if on else (TEAL if state == "hover" else SLOT_EDGE)
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus", button_box("focus"))
 	button.add_theme_color_override("font_color", MUTED)
 	button.add_theme_color_override("font_pressed_color", Color(1, 0.95, 0.75))
 	button.add_theme_color_override("font_hover_pressed_color", Color(1, 0.95, 0.75))
@@ -105,6 +99,15 @@ static func label(text: String, font_size: int, color: Color = TEXT) -> Label:
 	result.add_theme_font_size_override("font_size", UiFont.px(font_size))
 	result.add_theme_color_override("font_color", color)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return result
+
+static func heading(text: String, size: int = 16) -> Label:
+	var result := label(text, size, TITLE)
+	result.add_theme_font_override("font", DISPLAY_FONT)
+	result.add_theme_font_size_override("font_size", size)
+	result.add_theme_color_override("font_shadow_color", Color("080b19"))
+	result.add_theme_constant_override("shadow_offset_x", 0)
+	result.add_theme_constant_override("shadow_offset_y", 1)
 	return result
 
 ## A section caption: gold small caps with a thin rule under it.
