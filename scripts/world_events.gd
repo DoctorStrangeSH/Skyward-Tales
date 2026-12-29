@@ -125,13 +125,17 @@ func _elite() -> bool:
 	GameAudio.play("boss_roar", -10.0, 0.1)
 	return true
 
-func _thief() -> bool:
+## Both the vault and the outdoor encounter use the same thief and rewards.
+func spawn_thief(at: Vector2) -> void:
 	var imp := IMP_SCRIPT.new() as LootImp
-	imp.position = _spot_near(90.0, 140.0)
+	imp.position = at
 	game.add_child(imp)
 	game._scale_to_region(imp)
 	imp.defeated.connect(func(xp: int) -> void: _on_imp_caught(xp, imp.global_position))
 	imp.escaped.connect(func() -> void: game.hud.show_message("Воришка сбежал с сокровищами…", 3.0))
+
+func _thief() -> bool:
+	spawn_thief(_spot_near(90.0, 140.0))
 	game.hud.show_title_card("Золотой воришка!", 2.5)
 	game.hud.show_message("Бес с мешком сокровищ! Догоните его, пока не сбежал (26 с).", 4.0)
 	return true

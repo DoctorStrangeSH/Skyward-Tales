@@ -59,6 +59,9 @@ func _run() -> void:
 		await process_frame
 	if not bool(game.starfall.night.get("guardian", false)) or int(game.achievements.stats.get("star_guardians", 0)) != 1:
 		return _fail("the guardian is beaten and remembered")
+	var rewards := game.get_children().filter(func(n: Node) -> bool: return n is WorldLoot and n.item_id == "starlight_essence" and n.amount == 3)
+	if rewards.size() != 1:
+		return _fail("guardian essence must appear on the ground exactly once")
 	var snapshot := game.make_save_snapshot()
 	game.starfall.night.clear()
 	if not game.restore_save_snapshot(snapshot) or not bool(game.starfall.night.get("guardian", false)):

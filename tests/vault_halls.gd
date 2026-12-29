@@ -29,6 +29,9 @@ func _run() -> void:
 			seen[kind] = true
 		if ex.hall_kinds.values().count("ambush") != 1 or ex.hall_kinds.has(Expeditions.PUZZLE_HALL):
 			return _fail("one ambush hall a run, never the puzzle hall")
+		var thieves := game.get_children().filter(func(n: Node) -> bool: return n is LootImp)
+		if thieves.size() != ex.hall_kinds.values().count("imp"):
+			return _fail("each thief hall must contain a live imp")
 		for cell in ex.hall_kinds:
 			if cell in [Expeditions.START_HALL, Expeditions.BOSS_HALL, Expeditions.TREASURE_HALL]:
 				return _fail("special halls are fight halls")

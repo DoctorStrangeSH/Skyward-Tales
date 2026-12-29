@@ -290,7 +290,7 @@ func _dress_hall(cell: Vector2i, kind: String) -> void:
 			spring.global_position = center
 			spring.used.connect(func(object: TowerObject) -> void: drink(object))
 		"imp":
-			game.spawn_enemy("loot_imp", center)
+			game.events.spawn_thief(center)
 
 ## The spring of the Pattern: half of health and mana back, once a run.
 func drink(spring: TowerObject = null) -> bool:

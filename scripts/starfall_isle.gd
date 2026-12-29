@@ -44,9 +44,9 @@ func populate() -> void:
 		var guardian := game.spawn_enemy("sentinel", CRATER, "fierce")
 		if guardian != null:
 			guardian.set_meta("star_guardian", true)
-			guardian.tree_exiting.connect(func() -> void:
-				if guardian.health <= 0:
-					on_guardian_down(guardian.global_position))
+			# The parent cannot receive loot while it is removing a child.
+			guardian.defeated.connect(func(_xp: int) -> void:
+				on_guardian_down(guardian.global_position), CONNECT_ONE_SHOT)
 	_clock = 2.0
 
 func on_guardian_down(at: Vector2) -> void:
