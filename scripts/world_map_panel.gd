@@ -19,17 +19,13 @@ func _ready() -> void:
 	position = Vector2(14, 6)
 	custom_minimum_size = Vector2(612, 348)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.055, 0.075, 0.99)
-	style.set_content_margin_all(8)
-	style.set_corner_radius_all(6)
 	add_theme_stylebox_override("panel", UiStyle.panel(false))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	add_child(box)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
-	title_label = _label("КАРТА РЕГИОНА", 13, Color(0.99, 0.87, 0.58))
+	title_label = UiStyle.heading("Карта региона", 15)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title_label)
 	tab_region = _tab("Регион", false)
@@ -51,12 +47,13 @@ func _ready() -> void:
 	map_view = preload("res://scripts/world_minimap.gd").new() as WorldMinimap
 	map_view.follow = false
 	map_view.position = Vector2(0, 0)
-	map_view.size = MAP_SIZE
-	map_view.custom_minimum_size = MAP_SIZE
+	map_view.size = MAP_SIZE - Vector2(0, 15)
+	map_view.custom_minimum_size = map_view.size
 	canvas.add_child(map_view)
 	canvas.add_child(_legend())
 	quest_label = _label("Задание: исследуйте мир.", 10, Color(0.83, 0.89, 0.91))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.max_lines_visible = 2
 	box.add_child(quest_label)
 	# Travel lives on the world tab now (click an island with ◆); the row
 	# keeps one button per stone for keyboard-free tests and old callers.
@@ -68,12 +65,14 @@ func _ready() -> void:
 ## Small key to the map icons in the corner.
 func _legend() -> Control:
 	var legend := Label.new()
-	legend.text = "◆ (золотой) — цель задания   ! взять   ? сдать   ◆ камень неба   □ выход   • враг"
+	legend.text = "◆  Цель задания      !  Взять задание      ?  Сдать задание      ◆  Камень неба      □  Выход      •  Враг"
+	legend.custom_minimum_size.x = MAP_SIZE.x
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", UiFont.px(8))
-	legend.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	legend.add_theme_color_override("font_color", Color("b8cedf"))
 	legend.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	legend.add_theme_constant_override("outline_size", 3)
-	legend.position = Vector2(4, MAP_SIZE.y - 14)
+	legend.position = Vector2(0, MAP_SIZE.y - 13)
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return legend
 
@@ -102,6 +101,7 @@ func _tab(text: String, world: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.x = 65
 	button.add_theme_font_size_override("font_size", UiFont.px(9))
 	UiStyle.style_button(button)
 	button.pressed.connect(func() -> void: show_world(world))
@@ -111,8 +111,7 @@ func _tab(text: String, world: bool) -> Button:
 func show_world(world: bool) -> void:
 	overview.visible = world
 	region_canvas.visible = not world
-	quest_label.visible = not world
-	title_label.text = "КАРТА МИРА" if world else _region_title
+	title_label.text = "Карта мира" if world else _region_title
 	tab_world.disabled = world
 	tab_region.disabled = not world
 
@@ -129,7 +128,8 @@ func _label(value: String, font_size: int, color: Color) -> Label:
 
 func show_region(region: String, hero: Vector2, landmarks: Dictionary, quest: String) -> void:
 	map_view.update_map(region, hero, landmarks)
-	_region_title = "%s · ур. %d" % [RegionCatalog.display_name(region).to_upper(), RegionCatalog.level(region)]
+	_region_title = "%s · ур. %d" % [RegionCatalog.display_name(region), RegionCatalog.level(region)]
 	show_world(false)
 	quest_label.text = "ЗАДАНИЕ: " + quest
+	quest_label.tooltip_text = quest
 	visible = true

@@ -26,6 +26,16 @@ func _run() -> void:
 		return
 	if not _require(game.get_tree().paused, "world did not pause when map opened"):
 		return
+	hud.world_map_view.show_world(true)
+	await process_frame
+	await process_frame
+	var overview := hud.world_map_view.overview
+	for region in RegionCatalog.ids():
+		var rect := overview._rect(region)
+		if not _require(Rect2(Vector2.ZERO, overview.size).encloses(rect) and overview.region_at(rect.get_center()) == region, "overlapping or clipped destination " + str(region)):
+			return
+	if not _require(overview.region_at(overview._point("ship_deck")).is_empty(), "hidden interior on the world map"):
+		return
 	hud.close_world_map()
 	if not _require(not hud.world_map_visible and not hud.world_map_panel.visible and not game.get_tree().paused, "map close did not restore gameplay"):
 		return

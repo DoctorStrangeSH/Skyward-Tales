@@ -11,6 +11,7 @@ const WORLD_SIZE := Vector2(1280.0, 864.0)
 const THUMB_SCALE := 4.5
 const HUD_SIZE := Vector2(150, 116)
 const AREA := Rect2(4, 18, 142, 94)
+const Trim := preload("res://scripts/hud_trim.gd")
 
 var region_id: String = "greenreach"
 var hero_position: Vector2 = Vector2(270, 625)
@@ -87,23 +88,21 @@ func _draw() -> void:
 	var style := RegionCatalog.style(region_id)
 	var cave := RegionCatalog.is_underground(style)
 	if follow:
-		# Frame: dark wood, a gold line, the region banner.
-		# The gold frame with sapphire corners (stage 21, UiStyle).
-		draw_style_box(UiStyle.panel(true), Rect2(Vector2(-4, -4), HUD_SIZE + Vector2(8, 8)))
-		draw_rect(Rect2(3, 3, HUD_SIZE.x - 6, 13), Color(0.07, 0.07, 0.15))
-		var font := UiFont.font()
-		draw_string(font, Vector2(6, 13), RegionCatalog.display_name(region_id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 110, UiFont.px(9), Color(1.0, 0.9, 0.62))
-		draw_string(font, Vector2(6, 13), season_label if not season_label.is_empty() else "ур. %d" % RegionCatalog.level(region_id), HORIZONTAL_ALIGNMENT_RIGHT, HUD_SIZE.x - 24, UiFont.px(8), Color(0.75, 0.85, 1.0))
-		_draw_sky_clock(Vector2(HUD_SIZE.x - 10, 9))
+		Trim.frame(self, Rect2(Vector2.ZERO, HUD_SIZE))
+		_draw_region_banner()
 	# Beyond the island: sky (or rock underground).
-	var beyond := Color(0.62, 0.78, 0.94)
 	if cave:
-		beyond = Color(0.12, 0.1, 0.16)
-	elif style == "ash":
-		beyond = Color(0.34, 0.22, 0.2)
-	elif style in ["night", "marsh", "rift"]:
-		beyond = Color(0.2, 0.24, 0.42)
-	draw_rect(area, beyond)
+		draw_rect(area, Color("201b2b"))
+	elif follow:
+		var beyond := Color("476792")
+		if style == "ash":
+			beyond = Color("583933")
+		elif style in ["night", "marsh", "rift"]:
+			beyond = Color("333d6b")
+		draw_rect(area, beyond)
+		draw_texture_rect(WorldOverview.MIST, area, false, Color("d9eaff99"))
+	else:
+		draw_texture_rect(WorldOverview.SKY, area, false, Color("8898bd"))
 	var texture := _texture()
 	var world_rect := Rect2(_origin(), _world_size() * _scale())
 	var visible := world_rect.intersection(area)
@@ -112,7 +111,7 @@ func _draw() -> void:
 		draw_texture_rect_region(texture, visible, source)
 	elif visible.has_area():
 		draw_rect(visible, RegionCatalog.map_color(region_id))
-	if visible.has_area() and not cave:
+	if visible.has_area() and not cave and not world_rect.encloses(area):
 		# The island rim.
 		draw_rect(world_rect.intersection(area.grow(1)), Color(0.3, 0.24, 0.2, 0.9), false, 1.0)
 	for marker in _all_markers():
@@ -128,10 +127,27 @@ func _draw() -> void:
 			continue
 		_draw_marker(kind, at, str(marker.get("label", "")), bool(marker.get("main", false)))
 	_draw_hero(_map_point(hero_position))
+	if not follow:
+		draw_rect(area, Color("a18156"), false, 1.0)
 	if follow:
-		# Inner bevel: a soft dark edge, then the gold line.
-		draw_rect(area.grow(-0.5), Color(0, 0, 0, 0.35), false, 2.0)
-		draw_rect(area.grow(1), Color(0.78, 0.6, 0.34), false, 1.0)
+		draw_rect(area.grow(-1), Color("0d0e2570"), false, 2.0)
+		draw_rect(area.grow(0.5), Color("8a714d"), false, 1.0)
+		Trim.jewel(self, Vector2(4, 112), 3)
+		Trim.jewel(self, Vector2(146, 112), 3)
+
+func _draw_region_banner() -> void:
+	var font := UiFont.font()
+	var title := RegionCatalog.display_name(region_id)
+	var season := season_label if not season_label.is_empty() else "ур. %d" % RegionCatalog.level(region_id)
+	var available := 127.0 - font.get_string_size(season, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x
+	var left := 6.0
+	# Reserve the full name for longer regions, even with a five-letter season.
+	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x <= available - 20:
+		draw_texture_rect(Trim.art("compass"), Rect2(3, 1, 17, 17), false)
+		left = 20.0
+	draw_string(font, Vector2(left, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available - left, UiFont.BASE, Trim.TEXT)
+	draw_string(font, Vector2(0, 13), season, HORIZONTAL_ALIGNMENT_RIGHT, 131, UiFont.BASE, Trim.TEAL)
+	_draw_sky_clock(Vector2(140, 10))
 
 ## Discovered landmarks (saved) and live icons together.
 func _all_markers() -> Array:
@@ -153,12 +169,14 @@ func _draw_marker(kind: String, at: Vector2, label: String, main: bool = false) 
 	var pulse := 0.5 + 0.5 * sin(_clock * 5.0)
 	match kind:
 		"npc":
-			draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0.95, 0.92, 0.85))
+			draw_circle(at, 2.3, Trim.SHADE)
+			draw_circle(at, 1.45, Trim.TEXT)
 		"quest", "ready":
 			var color := QuestColors.GOLD if main else QuestColors.BLUE
 			draw_circle(at, 4.0 + pulse, Color(color, 0.25))
-			draw_circle(at, 3.0, Color(0.1, 0.07, 0.05))
-			draw_string(font, at + Vector2(-2, 3), "!" if kind == "quest" else "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.px(8), color)
+			draw_circle(at, 4.5, color)
+			draw_circle(at, 3.9, Trim.INK)
+			draw_string(font, at + Vector2(-5, 3), "!" if kind == "quest" else "?", HORIZONTAL_ALIGNMENT_CENTER, 10, UiFont.px(8), color)
 		"service":
 			draw_circle(at, 2.5, QuestColors.GREEN)
 		"gate":
@@ -173,7 +191,7 @@ func _draw_marker(kind: String, at: Vector2, label: String, main: bool = false) 
 			draw_rect(Rect2(at - Vector2(2.5, 2), Vector2(5, 4)), Color(0.55, 0.33, 0.16))
 			draw_line(at + Vector2(-2.5, -0.5), at + Vector2(2.5, -0.5), Color(1.0, 0.82, 0.3), 1.0)
 		"waystone":
-			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -4), at + Vector2(3, 0), at + Vector2(0, 4), at + Vector2(-3, 0)]), Color(0.45, 0.95, 1.0))
+			draw_texture_rect(Trim.art("waystone_open"), Rect2(at - Vector2(5, 5), Vector2(10, 10)), false)
 		"station":
 			draw_rect(Rect2(at - Vector2(2, 1.5), Vector2(4, 3)), Color(0.8, 0.8, 0.85))
 		"fish":
@@ -182,7 +200,8 @@ func _draw_marker(kind: String, at: Vector2, label: String, main: bool = false) 
 		"item":
 			draw_circle(at, 1.5 + pulse, Color(1.0, 0.95, 0.5, 0.9))
 		"enemy":
-			draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(1.0, 0.3, 0.25))
+			_draw_diamond(at, 2.4, Trim.INK)
+			_draw_diamond(at, 1.6, Color("ff6965"))
 		"elite":
 			draw_circle(at, 2.5, Color(1.0, 0.55, 0.15))
 		"boss":
@@ -230,11 +249,14 @@ func _draw_sky_clock(at: Vector2) -> void:
 	var night := day_time >= 0.8 or day_time < 0.22
 	if night:
 		draw_circle(at, 3.8, Color(0.92, 0.94, 1.0))
-		draw_circle(at + Vector2(1.6, -1.0), 3.2, Color(0.17, 0.11, 0.08))
+		draw_circle(at + Vector2(1.6, -1.0), 3.2, Color("191e35"))
 	else:
 		var warm := day_time < 0.32 or day_time >= 0.7
-		draw_circle(at, 4.6, Color(1.0, 0.7, 0.3, 0.35))
-		draw_circle(at, 3.4, Color(1.0, 0.62, 0.3) if warm else Color(1.0, 0.88, 0.35))
+		var sun := Color("fb994f") if warm else Color("ffdc79")
+		for i in 8:
+			var ray := Vector2.from_angle(i * PI / 4.0)
+			draw_line(at + ray * 3.4, at + ray * 5, sun, 0.8)
+		draw_circle(at, 2.7, sun)
 
 func _draw_diamond(at: Vector2, radius: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius), at + Vector2(radius, 0), at + Vector2(0, radius), at + Vector2(-radius, 0)]), color)
@@ -257,6 +279,8 @@ func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float =
 	draw_colored_polygon(PackedVector2Array([a, b, c]), color)
 
 func _draw_hero(at: Vector2) -> void:
+	draw_circle(at, 7.5, Color("08233e73"))
+	draw_arc(at, 7.5, 0, TAU, 24, Trim.TEAL, 0.7)
 	var side := Vector2(-facing.y, facing.x)
 	var points := PackedVector2Array([at + facing * 5.0, at - facing * 3.0 + side * 3.5, at - facing * 1.5, at - facing * 3.0 - side * 3.5])
 	var outline := PackedVector2Array([at + facing * 6.5, at - facing * 4.2 + side * 4.8, at - facing * 2.0, at - facing * 4.2 - side * 4.8])

@@ -970,7 +970,7 @@
         "position": [1538, 566]
       }
     ],
-    "map_pos": [0.27, 0.55],
+    "map_pos": [0.25, 0.41],
     "contract_boards": [
       [740, 606]
     ],
@@ -1273,7 +1273,7 @@
         "position": [544, 287]
       }
     ],
-    "map_pos": [0.45, 0.36],
+    "map_pos": [0.4, 0.2],
     "lore": [
       {
         "id": "lore_grove",
@@ -1559,7 +1559,7 @@
         "position": [932, 712]
       }
     ],
-    "map_pos": [0.58, 0.55]
+    "map_pos": [0.56, 0.51]
   },
   "sky_island": {
     "name": "Небесный остров",
@@ -1866,7 +1866,7 @@
         "position": [1032, 482]
       }
     ],
-    "map_pos": [0.6, 0.18],
+    "map_pos": [0.58, 0.08],
     "lore": [
       {
         "id": "lore_sky",
@@ -2087,7 +2087,7 @@
     },
     "level": 12,
     "waystone": [300, 500],
-    "map_pos": [0.75, 0.28],
+    "map_pos": [0.73, 0.26],
     "lore": [
       {
         "id": "lore_spires",
@@ -2271,7 +2271,7 @@
     },
     "level": 14,
     "waystone": [330, 480],
-    "map_pos": [0.9, 0.42],
+    "map_pos": [0.94, 0.42],
     "dock": [230, 700],
     "fate_crystal": [644, 604]
   },
@@ -2509,7 +2509,7 @@
         "position": [580, 341]
       }
     ],
-    "map_pos": [0.45, 0.8],
+    "map_pos": [0.42, 0.75],
     "lore": [
       {
         "id": "lore_marsh",
@@ -2523,7 +2523,7 @@
     "level": 6,
     "enemy_power": 1.3,
     "waystone": [900, 520],
-    "map_pos": [0.08, 0.55],
+    "map_pos": [0.06, 0.3],
     "npcs": [
       {
         "id": "keeper",
@@ -3004,7 +3004,7 @@
     "level": 11,
     "enemy_power": 1.0,
     "waystone": [700, 640],
-    "map_pos": [0.73, 0.8],
+    "map_pos": [0.69, 0.69],
     "npcs": [
       {
         "id": "smith_master",
@@ -3631,7 +3631,7 @@
     "map_color": [0.4, 0.34, 0.3],
     "level": 3,
     "enemy_power": 1.0,
-    "map_pos": [0.27, 0.86],
+    "map_pos": [0.27, 0.87],
     "npcs": [],
     "chests": [
       {
@@ -4308,7 +4308,7 @@
     "level": 14,
     "enemy_power": 1.15,
     "waystone": [760, 640],
-    "map_pos": [0.9, 0.74],
+    "map_pos": [0.94, 0.8],
     "npcs": [
       {
         "id": "ash_hermit",
@@ -4780,7 +4780,7 @@
     "map_color": [0.36, 0.16, 0.12],
     "level": 16,
     "enemy_power": 1.25,
-    "map_pos": [0.81, 0.97],
+    "map_pos": [0.78, 0.95],
     "npcs": [],
     "chests": [
       {
@@ -5710,7 +5710,7 @@
     "level": 18,
     "enemy_power": 1.35,
     "waystone": [640, 640],
-    "map_pos": [0.9, 0.1],
+    "map_pos": [0.91, 0.07],
     "npcs": [],
     "chests": [
       {
