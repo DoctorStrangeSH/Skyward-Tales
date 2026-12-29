@@ -42,7 +42,7 @@ def main() -> int:
         "enemy_power": 1.0,
         "hidden": True,
         "npcs": [], "chests": [], "herbs": [], "story_objects": [], "enemies": enemies,
-        "gates": [{"target": "greenreach", "position": [216, 738], "arrival": [668, 752], "label": "Наверх, к колодцу"}],
+        "gates": [{"target": "greenreach", "position": [216, 738], "arrival": [920, 756], "label": "Наверх, к рынку"}],
         "secrets": {},
         "terrain": {"size": SIZE, "style": "crypt", "art_style": "cistern", "rooms": rooms, "trails": [], "ponds": [],
                     "trees": [], "props": props, "bushes": []},
@@ -55,7 +55,7 @@ def main() -> int:
     # The way down: a grate by the village well.
     gates = regions["greenreach"]["gates"]
     gates[:] = [g for g in gates if g.get("target") != "flooded_cistern"]
-    gates.append({"target": "flooded_cistern", "position": [668, 722], "arrival": [216, 700], "label": "Спуск в цистерну"})
+    gates.append({"target": "flooded_cistern", "position": [920, 724], "arrival": [216, 700], "label": "Спуск в цистерну"})
     path.write_text(jsonfmt.dumps(regions))
     print("flooded_cistern:", len(rooms), "rooms")
     return 0

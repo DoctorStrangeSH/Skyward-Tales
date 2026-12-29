@@ -20,10 +20,10 @@ func _run() -> void:
 	GameSettings.set_bool("close_camera", false)
 	game.apply_camera()
 	var camera := game.hero_camera()
-	if not is_equal_approx(camera.zoom.x, 0.75):
+	if not is_equal_approx(camera.zoom.x, 0.9):
 		return _fail("the camera stands back outdoors: %s" % camera.zoom)
 	var size: Vector2 = game.world.map_size()
-	if camera.limit_right - camera.limit_left < 853 or camera.limit_left > 0:
+	if camera.limit_left != -285 or camera.limit_top != -156 or camera.limit_right != int(size.x) + 256:
 		return _fail("limits follow the land")
 	# The rim and the shadows.
 	var rim := game.world.get_node_or_null("CliffRim")

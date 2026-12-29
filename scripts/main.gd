@@ -654,7 +654,7 @@ func camera_zoom() -> float:
 		return 1.25
 	if RegionCatalog.is_underground(RegionCatalog.style(current_region)):
 		return 1.0
-	return 0.75
+	return 0.90
 
 func apply_camera() -> void:
 	builder._apply_camera_limits()

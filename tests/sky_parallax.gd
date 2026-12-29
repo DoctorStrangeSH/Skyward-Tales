@@ -38,6 +38,27 @@ func _run() -> void:
 		return _fail("islands on both sides: %d" % islands)
 	if sky.items.size() - islands < 8:
 		return _fail("clouds drift around")
+	# Check the actual sky coverage, not just the camera limits. The western
+	# and eastern ropes must reach beyond the visible screen on either side.
+	var rim := game.world.get_node("CliffRim") as CliffRim
+	var camera := game.hero_camera()
+	var west := rim.get_node("WestBridge") as Sprite2D
+	var east := rim.get_node("EastBridge") as Sprite2D
+	var backdrop := sky.get_node("SkyBlue") as Sprite2D
+	var sky_rect := backdrop.transform * backdrop.get_rect()
+	var limits := Rect2(Vector2(camera.limit_left, camera.limit_top), Vector2(camera.limit_right - camera.limit_left, camera.limit_bottom - camera.limit_top))
+	if not sky_rect.encloses(limits) or west.position.x > limits.position.x or (east.transform * east.get_rect()).end.x < limits.end.x:
+		return _fail("the new sky and both rope bridges cover the entire camera range")
+	if not sky.has_node("Swifts") or rim.bridge_lamps.size() != 2:
+		return _fail("swifts and both lanterns are present")
+	paused = true
+	var sky_time := sky._clock
+	var wind_time := rim._clock
+	await process_frame
+	await process_frame
+	if sky_time != sky._clock or wind_time != rim._clock:
+		return _fail("the airship, clouds and vines pause with the scene")
+	paused = false
 	# Parallax: a far island moves less than the camera.
 	var item: Dictionary = sky.items[0]
 	var node: Sprite2D = item["node"]

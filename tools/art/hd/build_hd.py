@@ -24,10 +24,10 @@ def footprints(terrain: dict, art: dict) -> list:
     for prop in terrain.get("props", []):
         kind = str(prop.get("kind", ""))
         entry = art.get(f"world_hd/{kind}.png")
-        if entry is None or not kind.startswith(SHADOWED) or kind in ("village_lamp", "village_sign", "village_fence_h", "village_fence_v"):
+        if prop.get("requires_state") or entry is None or not kind.startswith(SHADOWED) or kind in ("village_lamp", "village_sign", "village_fence_h", "village_fence_v"):
             continue
         x, y = prop["position"]
-        result.append((x, y, entry["size"][0] / pack.K * 0.5))
+        result.append((x, y, entry["size"][0] / pack.K * 0.5 * prop.get("scale", 1.0)))
     return result
 
 

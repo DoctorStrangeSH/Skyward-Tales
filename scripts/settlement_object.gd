@@ -35,6 +35,11 @@ func interact() -> void:
 	used.emit(self)
 
 func _draw() -> void:
+	if kind == "plot":
+		# A vacant lot is part of the meadow until a settler builds here.
+		WorldArt.draw_prop(self, "world/village_flowers_a.png", false, Vector2(-9, -4))
+		WorldArt.draw_prop(self, "world/village_flowers_b.png", false, Vector2(8, 2))
+		return
 	if art.is_empty():
 		return
 	WorldArt.draw_prop(self, "world/%s.png" % art)

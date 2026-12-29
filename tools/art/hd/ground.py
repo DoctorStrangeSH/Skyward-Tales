@@ -46,8 +46,14 @@ def _smooth(points, iterations: int = 3):
 def _trail_distance(terrain: dict, w: int, h: int) -> np.ndarray:
     sw, sh = w // K, h // K
     best = np.full((sh, sw), 1e4, dtype=np.float32)
-    for points in terrain.get("trails", []):
-        best = np.minimum(best, pixel.polyline_distance(sw, sh, _smooth([tuple(p) for p in points])))
+    widths = terrain.get("trail_widths", [])
+    for i, points in enumerate(terrain.get("trails", [])):
+        dist = pixel.polyline_distance(sw, sh, _smooth([tuple(p) for p in points]))
+        # Keep a constant width for the fine grass and stone boundary, even
+        # on a narrow side trail. Offset the distance before joining paths.
+        if widths:
+            dist = dist + (25 - widths[i]) / 2
+        best = np.minimum(best, dist)
     return _up(best, w, h)
 
 
@@ -72,6 +78,33 @@ def _pond_field(terrain: dict, w: int, h: int, seed: int) -> np.ndarray:
     inside = ndimage.distance_transform_edt(mask)
     outside = ndimage.distance_transform_edt(~mask)
     return _up((inside - outside).astype(np.float32), w, h)
+
+
+def _trail_details(canvas: np.ndarray, edge: np.ndarray, seed: int) -> None:
+    # Setts, grit and clumps of grass follow the distance field, including
+    # junctions. Keep large stepping stones in a few irregular groups.
+    rng = random.Random(seed)
+    for name, sizes, low, high, spacing, alpha in [
+        ("grass_sprigs", (8, 12, 16), -6, -1, 16, 0.90),
+        ("daisy_tuft", (7, 9), -14, -4, 48, 0.97),
+        ("small_stone_scatter", (8, 11, 13), 1, 6, 18, 0.86),
+        ("grey_cobbles", (13, 16), 6, 15, 86, 0.85),
+        ("flat_stones", (13, 17, 20), 6, 14, 126, 0.91)
+    ]:
+        variants = [_sprite(f"new:green_reach/market_approach/trail/{name}.png", n) for n in sizes]
+        ys, xs = np.nonzero((edge > low) & (edge < high))
+        used = set()
+        for _ in range(round(len(xs) / (K * K * spacing * (high - low)))):
+            n = rng.randrange(len(xs))
+            x, y = int(xs[n]), int(ys[n])
+            cell = (x // (10*K), y // (10*K))
+            if cell in used:
+                continue
+            used.add(cell)
+            sprite = rng.choice(variants)
+            if rng.randrange(2):
+                sprite = sprite[:, ::-1]
+            _paste(canvas, sprite, x - sprite.shape[1]//2, y - sprite.shape[0]//2, alpha)
 
 
 def _plaza_field(terrain: dict, w: int, h: int) -> np.ndarray:
@@ -362,6 +395,9 @@ def render(region_id: str, terrain: dict, seed: int, footprints: list, gates: li
     trail = np.clip(edge * 1.2, 0, 1)
     if trail.any():
         dirt = _palette_noise(w, h, cfg["dirt"], seed + 11)
+        if terrain.get("trail_widths"):
+            # A common warm soil tone and a finer grain along the causeway.
+            dirt = dirt * 0.62 + np.array((0.79, 0.555, 0.384), np.float32) * 0.38
         if cfg.get("dirt_tile"):
             rel, box = cfg["dirt_tile"]
             sample = pack.synthesize([(pack.crop(rel, box), 1.0)], w, h, seed + 15, patch=28, step=16)
@@ -375,13 +411,24 @@ def render(region_id: str, terrain: dict, seed: int, footprints: list, gates: li
         _pebbles(ground, edge, cfg["stone"], seed + 12)
         path = np.maximum(path, trail)
 
+    if terrain.get("trail_widths"):
+        _trail_details(ground, edge, seed + 14)
+
     # 3. Plazas.
     plaza = _plaza_field(terrain, w, h)
     if (plaza > 0).any():
         cob = _cobbles(w, h, cfg["stone"], seed + 13)
-        pm = np.clip(plaza * K * 0.5, 0, 1)
-        rim = np.clip(1.0 - np.abs(plaza - 1.5) / 1.5, 0, 1)
-        cob *= (1.0 - rim * 0.45)[..., None]
+        if terrain.get("trail_widths"):
+            # Weathered paving laid into soil, with sand between outer stones.
+            wear = (_noise(w, h, 5.2, seed + 36, 2) - 0.5) * 7.0
+            pm = np.clip((plaza + wear + 2.0) / 6.0, 0, 1)
+            pm *= np.clip(0.69 + plaza / 54.0 + wear * 0.08, 0.33, 1.0)
+            rim = np.clip(1.0 - np.abs(plaza - 6.0) / 2.0, 0, 1)
+            cob *= (1.0 - rim * 0.15)[..., None]
+        else:
+            pm = np.clip(plaza * K * 0.5, 0, 1)
+            rim = np.clip(1.0 - np.abs(plaza - 1.5) / 1.5, 0, 1)
+            cob *= (1.0 - rim * 0.45)[..., None]
         ground = ground * (1 - pm[..., None]) + cob * pm[..., None]
         path = np.maximum(path, pm)
 

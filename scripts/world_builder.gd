@@ -192,9 +192,7 @@ func _apply_camera_limits() -> void:
 	var camera := game.player.get_node_or_null("Camera2D") as Camera2D
 	if camera == null or game.world == null or not game.world.has_method("map_size"):
 		return
-	# The art is drawn at twice the world scale: at zoom 0.75 a 1080p screen
-	# shows it almost pixel for pixel (crisp, and far more of the world in
-	# view). Rooms and dungeons stay closer.
+	# Keep the visible world rectangle in sync with all four camera distances.
 	var zoom := game.camera_zoom()
 	camera.zoom = Vector2(zoom, zoom)
 	var size: Vector2 = game.world.map_size()
@@ -203,6 +201,10 @@ func _apply_camera_limits() -> void:
 	var left := -float(view)
 	var top := -float(view)
 	var right := size.x + view
+	if game.current_region == "greenreach" and view > 0:
+		left = -285.0
+		top = -156.0
+		right = size.x + 256.0
 	# Leave room to see authored water above the HUD, within the painted sky.
 	var south_view := mini(view, 78) if game.world.get_node_or_null("CliffRim") != null else view
 	if view > 0:
@@ -495,6 +497,8 @@ func _spawn_gate(target_region: String, gate_position: Vector2, arrival: Vector2
 	var look := RegionGate.pick_kind(gate.art_style, RegionCatalog.style(target_region), gate_position, size)
 	gate.kind = str(look["kind"])
 	gate.apron_bridge = not bool(RegionCatalog.terrain(game.current_region).get("bridge_landings", true))
+	if game.current_region == "moonlit_grove" and gate.kind == "bridge_h":
+		gate.apron_bridge = true
 	gate.outward = look["outward"]
 	gate.edge_distance = float(look["edge_distance"])
 	# HD ground has the walkway to the rim painted in.

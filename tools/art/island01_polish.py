@@ -90,7 +90,7 @@ def main() -> int:
         "outputs": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths},
     }
     (OUT / "greenreach_art_build.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print("Greenreach rebuilt: restrained flower clusters; clean sky beneath the animated rim.")
+    print("Greenreach rebuilt: village gardens, cobbled square and connected trails.")
     return 0
 
 if __name__ == "__main__":

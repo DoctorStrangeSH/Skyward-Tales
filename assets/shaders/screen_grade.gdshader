@@ -7,9 +7,9 @@ uniform sampler2D clouds : repeat_enable, filter_linear;
 uniform vec2 world_start;
 uniform vec2 world_size;
 uniform float sun = 0.0;
-uniform float saturation = 0.78;
-uniform float contrast = 1.07;
-uniform float vignette = 0.16;
+uniform float saturation = 0.97;
+uniform float contrast = 1.085;
+uniform float vignette = 0.09;
 uniform float strength = 1.0;
 
 void fragment() {
@@ -29,14 +29,14 @@ void fragment() {
 		vec2 beam_uv = vec2((world.x - 0.62 * world.y) / 300.0, world.y / 5000.0);
 		float shaft = smoothstep(0.44, 0.74, texture(clouds, beam_uv).r);
 		float leaf = smoothstep(0.0, 0.22, source.g - max(source.r, source.b));
-		c += leaf * sun * vec3(-0.025, -0.02, 0.061);
+		c += leaf * sun * vec3(-0.025, 0.0, 0.040);
 		c *= mix(vec3(1.0), mix(vec3(0.82, 0.90, 1.0), vec3(1.15, 1.07, 0.99), gap), sun);
 		float mist = sun * (0.25 + 0.75 * gap) * (1.0 - SCREEN_UV.y);
-		c += mist * (0.035 + shaft * 0.12) * vec3(1.0, 0.89, 0.54);
+		c += mist * (0.018 + shaft * 0.085) * vec3(1.0, 0.89, 0.54);
 	}
 
 	// Soft roll-off keeps detail in the white edges of clouds and water.
-	c /= vec3(1.0) + max(c - vec3(0.72), vec3(0.0)) * 0.55;
+	c /= vec3(1.0) + max(c - vec3(0.72), vec3(0.0)) * 0.37;
 	vec2 p = SCREEN_UV - 0.5;
 	c *= 1.0 - vignette * smoothstep(0.12, 0.85, dot(p, p) * 2.0);
 	COLOR = vec4(mix(source, clamp(c, 0.0, 1.0), strength), 1.0);

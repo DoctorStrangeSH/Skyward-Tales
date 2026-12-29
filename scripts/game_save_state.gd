@@ -4,7 +4,7 @@ class_name GameSaveState
 ## Converts the running game to a save snapshot and back.
 ## The snapshot format is unchanged, so old saves keep loading.
 
-const DEFAULT_PLAYER_POSITION := Vector2(270, 625)
+const DEFAULT_PLAYER_POSITION := Vector2(112, 620)
 const FALLBACK_ENEMY_POSITIONS := {
 	"guardian": Vector2(1020, 580),
 	"shaman": Vector2(730, 360),
@@ -164,6 +164,8 @@ static func apply(game: SkywardGame, data: Dictionary) -> bool:
 	game.opened_doors = doors.duplicate() if doors is Dictionary else {}
 	var saved_position := read_position(character.get("position"), DEFAULT_PLAYER_POSITION)
 	game._set_region(str(world_data.get("region", "greenreach")), saved_position, false)
+	if game.current_region == "greenreach":
+		saved_position = game.world.safe_village_position(saved_position, player.get_node("CollisionShape2D"))
 	for quest_id in quest_data["states"]:
 		if game.quests.states.has(quest_id) and quest_data["states"][quest_id] is Dictionary:
 			game.quests.states[quest_id] = quest_data["states"][quest_id].duplicate(true)

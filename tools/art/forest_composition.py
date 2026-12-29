@@ -19,6 +19,18 @@ GROVES = [
     (430, 1045, 145, 80, 1, .7), (815, 1020, 100, 100, 0, .65),
 ]
 
+# Framing trees around the bridge, the gardens and the market. Trunks leave
+# a continuous walkable verge on both sides of the road.
+VILLAGE = [
+    (42, 456, 4), (93, 480, 1), (64, 535, 1), (28, 520, 0),
+    (156, 439, 1), (214, 416, 0), (302, 475, 4), (287, 544, 1),
+    (353, 407, 2), (429, 419, 0), (461, 486, 1), (637, 418, 4),
+    (670, 508, 0), (840, 457, 1), (979, 420, 3), (1030, 517, 1),
+    (37, 739, 2), (90, 746, 0), (151, 719, 1), (57, 789, 0),
+    (206, 780, 0), (194, 846, 1), (316, 708, 1), (672, 835, 1),
+    (955, 827, 4), (1032, 666, 1), (1090, 699, 0)
+]
+
 def segment_distance(p, a, b):
     vx, vy = b[0] - a[0], b[1] - a[1]
     t = max(0, min(1, ((p[0]-a[0])*vx + (p[1]-a[1])*vy) / max(1, vx*vx+vy*vy)))
@@ -27,7 +39,7 @@ def segment_distance(p, a, b):
 def compose(region, force=False):
     terrain = region['terrain']
     terrain['bridge_landings'] = False
-    if terrain.get("forest_composition") == "authored_groves_v3" and not force:
+    if terrain.get("forest_composition") == "authored_groves_v4" and not force:
         return len(terrain["trees"])
     width, height = terrain['size']
     rng = random.Random(110126)
@@ -85,12 +97,12 @@ def compose(region, force=False):
         score,species = max(scores)
         if rng.random() < score and clear(x,y):
             candidates.append((score+rng.random()*.22,round(x),round(y),species))
-    chosen = []
+    chosen = list(VILLAGE)
     for _,x,y,species in sorted(candidates,reverse=True):
         if all(((x-a)/64)**2+((y-b)/56)**2 > 1 for a,b,_ in chosen):
             chosen.append((x,y,species*2+rng.randrange(2)))
     chosen.sort(key=lambda p:(p[1],p[0]))
     terrain['trees'] = [[x,y] for x,y,_ in chosen]
     terrain['tree_variants'] = [v for _,_,v in chosen]
-    terrain['forest_composition'] = 'authored_groves_v3'
+    terrain['forest_composition'] = 'authored_groves_v4'
     return len(chosen)

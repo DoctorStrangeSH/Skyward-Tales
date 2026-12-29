@@ -31,23 +31,31 @@ def build(region_id: str, terrain: dict) -> Path | None:
         variant = abs(int(x) * 7 + int(y) * 13) % n_trees
         if index < len(terrain.get("tree_variants", [])):
             variant = terrain["tree_variants"][index]
-        things.append((y + 10, f"{style}_tree_{variant}", x, y + 10))
+        name = f"{style}_tree_{variant}"
+        scale = 1.0
+        if region_id == "greenreach":
+            if variant == 4:
+                name = "haven_tree_0"
+            scale += (int(x + y) % 4) * 0.065
+        things.append((y + 10, name, x, y + 10, scale))
     n_bush = max(1, len(cfg.get("bushes", [])) or 2)
     for index, (x, y) in enumerate(terrain.get("bushes", [])):
-        things.append((y, f"{style}_bush_{index % n_bush}", x, y))
+        things.append((y, f"{style}_bush_{index % n_bush}", x, y, 1.0))
     for prop in terrain.get("props", []):
         x, y = prop["position"]
-        things.append((y, str(prop.get("kind", "")), x, y))
+        if not prop.get("requires_state"):
+            things.append((y, str(prop.get("kind", "")), x, y, prop.get("scale", 1.0)))
     cache: dict = {}
-    for _, name, x, y in sorted(things):
+    for _, name, x, y, scale in sorted(things):
         entry = art.get(f"world_hd/{name}.png")
         if entry is None:
             continue
-        if name not in cache:
+        key = (name, scale)
+        if key not in cache:
             src = Image.open(ROOT / "assets" / "world_hd" / f"{name}.png").convert("RGBA")
-            f = 1.0 / (pack.K * SCALE)
-            cache[name] = (src.resize((max(1, round(src.width * f)), max(1, round(src.height * f))), Image.LANCZOS), f)
-        small, f = cache[name]
+            f = scale / (pack.K * SCALE)
+            cache[key] = (src.resize((max(1, round(src.width * f)), max(1, round(src.height * f))), Image.LANCZOS), f)
+        small, f = cache[key]
         ox, oy = entry["origin"]
         image.alpha_composite(small, (int(x / SCALE - ox * f), int(y / SCALE - oy * f)))
     inner = ROOT / "assets" / "world_hd" / f"{region_id}_apron_inner.webp"

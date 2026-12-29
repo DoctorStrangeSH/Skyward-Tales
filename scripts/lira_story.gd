@@ -21,8 +21,8 @@ const FLAG := "lira_lab_2"
 const MIN_LEVEL := 4
 const NEEDS := {"iron_ore": 5, "slime_gel": 4}
 const BLOBS := 5
-const LAB := Vector2(924, 508)
-const STILL_SPOT := Vector2(1004, 494)
+const LAB := Vector2(924, 550)
+const STILL_SPOT := Vector2(1004, 527)
 ## Where the blobs scatter around the lab.
 const BLOB_SPOTS := [Vector2(860, 560), Vector2(1010, 580), Vector2(1080, 520), Vector2(840, 640), Vector2(960, 650)]
 const NOTES_ID := "keeper_alchemy_notes"

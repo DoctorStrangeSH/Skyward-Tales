@@ -70,13 +70,20 @@ func _build() -> void:
 		var authored: Array = terrain.get("tree_variants", [])
 		if index < authored.size():
 			variant = clampi(int(authored[index]), 0, tree_kinds - 1)
-		var before := get_child_count()
-		_add_sprite("%s_tree_%d.png" % [style, variant], pos + Vector2(0, 10), 5.0)
-		if get_child_count() > before:
-			# The seasons re-dress these (scripts/seasons.gd).
-			get_child(get_child_count() - 1).set_meta("season_tree", ["%s_tree_%d.png" % [style, variant], variant, pos])
+		var tree_file := "%s_tree_%d.png" % [style, variant]
+		var tree_scale := 1.0
+		if region_id == "greenreach":
+			if index < authored.size() and int(authored[index]) == 4:
+				tree_file = "haven_tree_0.png"
+			tree_scale = 1.0 + float(int(pos.x + pos.y) % 4) * 0.065
+		var tree := _add_sprite(tree_file, pos + Vector2(0, 10), 5.0, tree_scale)
+		if tree != null:
+			tree.set_meta("season_tree", [tree_file, variant, pos])
 		_add_wall(pos + Vector2(0.0, 5.0), Vector2(10.0, 11.0))
 	for prop in terrain.get("props", []):
+		# On the initial scene load the world is ready before the director.
+		if not allows.is_valid() and prop.has("requires_state"):
+			continue
 		if allows.is_valid() and not allows.call(prop):
 			continue
 		var kind := str(prop.get("kind", ""))
@@ -84,13 +91,16 @@ func _build() -> void:
 		var file: String = PROP_TEXTURES.get(kind, kind + ".png" if kind.begins_with("decor_") or kind.begins_with("village_") else "")
 		if not file.is_empty():
 			var base := _vec(prop.get("position"))
-			_add_sprite(file, base)
+			var factor := float(prop.get("scale", 1.0))
+			_add_sprite(file, base, 0.0, factor)
+			if kind in CHIMNEYS:
+				_chimney(base + CHIMNEYS[kind] * factor, factor)
 			if region_id == "greenreach":
 				_add_doorstep(kind, base)
 			for offset in WINDOWS.get(kind, []):
-				_add_halo(base + offset)
+				_add_halo(base + offset * factor)
 			if kind in LIGHT_PROPS:
-				_add_glow(base + Vector2(0, -float(LIGHT_PROPS[kind])), kind == "crypt_torch")
+				_add_glow(base + Vector2(0, -float(LIGHT_PROPS[kind]) * factor), kind == "crypt_torch")
 	_add_decor_bushes(style)
 	if region_id == "greenreach":
 		_dress_greenreach()
@@ -106,22 +116,59 @@ func _add_decor_bushes(style: String) -> void:
 	for index in range(spots.size()):
 		_add_sprite("%s_bush_%d.png" % [style, index % kinds], _vec(spots[index]), 3.0)
 
-## Small landmarks from the owner's market and harbour sets. Keep these out
-## of the collision and navigation layers, like the existing painted bushes.
+## Gardens and shop displays are grouped by their anchor in the village.
+## Only scenery without collision belongs here. Walkable features, fences
+## and buildings are defined alongside their footprints in regions.json.
 const GREENREACH_DECOR := {
-	"oak_barrels": [Vector2(233, 567), Vector2(843, 711)],
-	"canvas_sacks": [Vector2(223, 578), Vector2(687, 913)],
-	"jar_crate": [Vector2(840, 722)],
-	"woven_rug": [Vector2(809, 730)],
-	"pennant_garland": [Vector2(327, 509), Vector2(431, 509)],
-	"flower_box": [Vector2(319, 534), Vector2(440, 534), Vector2(496, 471)],
-	"sunflowers": [Vector2(138, 529), Vector2(269, 532), Vector2(394, 929), Vector2(699, 948)],
-	"blue_rock_flowers": [Vector2(117, 676), Vector2(291, 776), Vector2(714, 542), Vector2(1377, 304), Vector2(1450, 1054)],
-	"lupines": [Vector2(159, 675), Vector2(452, 586), Vector2(629, 477), Vector2(895, 607), Vector2(659, 944)],
-	"mossy_log": [Vector2(85, 461), Vector2(432, 306), Vector2(946, 401), Vector2(1299, 764), Vector2(1038, 1184)],
-	"flat_stones": [Vector2(186, 592), Vector2(382, 577), Vector2(552, 547), Vector2(444, 720), Vector2(610, 742), Vector2(804, 668)],
-	"stepping_stones": [Vector2(188, 603), Vector2(396, 588), Vector2(563, 561), Vector2(451, 732), Vector2(608, 755), Vector2(794, 683)],
+	"flowered_bench": [Vector2(342, 571), Vector2(445, 809), Vector2(709, 578), Vector2(878, 668)],
+	"flowered_stone_wall": [Vector2(678, 670), Vector2(499, 523), Vector2(620, 523)],
+	"oak_barrels": [Vector2(141, 566), Vector2(837, 726)],
+	"canvas_sacks": [Vector2(239, 562), Vector2(689, 914)],
+	"jar_crate": [Vector2(676, 726)],
+	"woven_rug": [Vector2(808, 740)],
+	"flower_box": [Vector2(214, 590), Vector2(336, 538), Vector2(430, 538), Vector2(515, 484), Vector2(611, 484)],
+	"sunflowers": [Vector2(112, 475), Vector2(258, 480), Vector2(398, 928), Vector2(699, 948)],
+	"blue_rock_flowers": [Vector2(114, 710), Vector2(282, 573), Vector2(879, 546), Vector2(1377, 304), Vector2(1450, 1054)],
+	"lupines": [Vector2(45, 561), Vector2(98, 793), Vector2(452, 586), Vector2(630, 478), Vector2(886, 607), Vector2(660, 944)],
+	"mossy_log": [Vector2(97, 466), Vector2(433, 306), Vector2(946, 401), Vector2(1299, 764), Vector2(1038, 1184)],
+	"rocks": [Vector2(109, 552), Vector2(37, 749), Vector2(219, 799), Vector2(849, 503), Vector2(1020, 697)],
+	"crystal_rocks": [Vector2(142, 775), Vector2(1070, 558), Vector2(1452, 872)],
+	"flowers_gold": [Vector2(52, 581), Vector2(117, 550), Vector2(243, 466), Vector2(212, 693), Vector2(73, 756), Vector2(299, 701), Vector2(119, 763), Vector2(353, 587), Vector2(688, 530), Vector2(854, 606)],
+	"flowers_white": [Vector2(43, 526), Vector2(71, 561), Vector2(103, 588), Vector2(260, 568), Vector2(299, 588), Vector2(201, 714), Vector2(157, 684), Vector2(122, 777), Vector2(42, 758), Vector2(444, 560), Vector2(655, 686), Vector2(866, 514), Vector2(690, 540)],
 }
+const GARDEN_SCALE := {
+	"oak_barrels": 0.83, "canvas_sacks": 0.82, "flower_box": 0.88, "woven_rug": 0.87,
+	"rocks": 0.20, "crystal_rocks": 0.22, "flowers_gold": 0.14, "flowers_white": 0.17,
+}
+const CHIMNEYS := {
+	"village_house_small": Vector2(9, -64),
+	"village_house_large": Vector2(22, -86),
+	"village_house_slate": Vector2(7, -80),
+	"village_house_wine": Vector2(10, -80),
+	"decor_forge": Vector2(10, -53),
+}
+
+func _chimney(at: Vector2, factor: float) -> void:
+	var plume := AnimatedSprite2D.new()
+	var sheet := load(HD_DIR + "greenreach/chimney_smoke.png") as Texture2D
+	var frames := SpriteFrames.new()
+	for i in 24:
+		var frame := AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2((i % 6) * 80, floori(i / 6.0) * 88, 80, 88)
+		frames.add_frame("default", frame)
+	frames.set_animation_speed("default", 9.0)
+	plume.sprite_frames = frames
+	plume.centered = false
+	plume.offset = Vector2(-14, -86)
+	plume.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	plume.scale = Vector2.ONE * (0.50 * factor)
+	plume.modulate.a = 0.65
+	plume.position = at
+	plume.z_index = 1
+	add_child(plume)
+	plume.play()
+	plume.frame = absi(int(at.x)) % 24
 
 func _add_doorstep(kind: String, foot: Vector2) -> void:
 	# Trampled soil under the stalls, doorsteps and forge. Blend into the
@@ -141,29 +188,40 @@ func _add_doorstep(kind: String, foot: Vector2) -> void:
 		plot.modulate = Color(0.9, 0.92, 0.97, 0.58)
 
 func _dress_greenreach() -> void:
-	# Cottage garden and lanterns at the top of the southern bridge.
-	for at in [Vector2(308, 531), Vector2(457, 531)]:
-		_add_sprite("village_lamp.png", at)
-		_add_halo(at + Vector2(4, -26))
-	_add_glow(Vector2(190, 545), false)
-	for at in [Vector2(163, 1278), Vector2(270, 1278)]:
-		_add_sprite("village_lamp.png", at)
-		_add_halo(at + Vector2(4, -26))
-		_add_glow(at + Vector2(4, -26), false)
-		_add_sprite("village_flowers_a.png", at + Vector2(-4, 3), 2.0)
-	for at in [Vector2(175, 518), Vector2(214, 519), Vector2(316, 548), Vector2(440, 547), Vector2(148, 691), Vector2(476, 599), Vector2(655, 600), Vector2(879, 607)]:
-		_add_sprite("village_flowers_b.png", at, 2.0)
-	for id in GREENREACH_DECOR:
+	# Lamps on the bridge landings, plaza and beside the cottage gates.
+	for at in [Vector2(30, 603), Vector2(111, 681), Vector2(317, 529), Vector2(443, 529),
+			Vector2(508, 671), Vector2(612, 671), Vector2(163, 1278), Vector2(270, 1278)]:
+		_add_sprite("village_lamp.png", at, 0.0, 1.15)
+		_add_halo(at + Vector2(5, -30))
+		_add_glow(at + Vector2(5, -30), false)
+		_add_sprite("village_flowers_a.png", at + Vector2(-5, 3), 2.0, 0.79)
+	_add_glow(Vector2(148, 518), false)
+	_add_sprite("village_sign.png", Vector2(76, 603), 0.0, 1.22)
+	# Short rails around flowerbeds, with open ends facing the paths.
+	for start in [Vector2(285, 595), Vector2(432, 595), Vector2(623, 597),
+			Vector2(823, 681), Vector2(430, 859), Vector2(634, 859)]:
+		for i in 2:
+			_add_sprite("village_fence_h.png", start + Vector2(i * 34, 0))
+	# The compass marks the crossing. It lies flat underneath the actors.
+	var compass := _add_sprite("greenreach/compass_floor_medallion.png", Vector2(560, 641), 0.0, 0.91)
+	if compass != null:
+		compass.z_index = -98
+		compass.modulate = Color(1.0, 0.98, 0.93, 0.92)
+	for id: String in GREENREACH_DECOR:
 		for at in GREENREACH_DECOR[id]:
-			var sway := 2.5 if id in ["sunflowers", "lupines"] else 0.0
-			var sprite := _add_sprite("greenreach/%s.png" % id, at, sway)
-			if sprite == null:
-				continue
-			if id == "woven_rug" or id.ends_with("stones"):
+			var sway := 2.5 if id in ["sunflowers", "lupines", "flowers_gold", "flowers_white"] else 0.0
+			var sprite := _add_sprite("greenreach/%s.png" % id, at, sway, GARDEN_SCALE.get(id, 1.0))
+			if sprite != null and id == "woven_rug":
 				sprite.z_index = -98
-				sprite.modulate = Color(0.85, 0.84, 0.85, 0.84)
-			elif id == "pennant_garland":
-				sprite.z_index = 1
+	var visitors := preload("res://scripts/meadow_butterflies.gd").new()
+	visitors.name = "Butterflies"
+	visitors.beds = PackedVector2Array([
+		Vector2(52, 581), Vector2(109, 551), Vector2(116, 676), Vector2(194, 712),
+		Vector2(260, 568), Vector2(297, 590), Vector2(393, 929), Vector2(455, 928),
+		Vector2(593, 479), Vector2(638, 520), Vector2(879, 546), Vector2(864, 596),
+		Vector2(1038, 1184), Vector2(1090, 1167), Vector2(1420, 1063), Vector2(1450, 1054),
+	])
+	add_child(visitors)
 	# Small groups beside the trunks, leaving paths and the waterline clear.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 94103
@@ -356,8 +414,14 @@ func _add_apron() -> void:
 	if not has_apron():
 		return
 	var size := map_size()
+	var open_sky := CliffRim.has_shores(region_id)
+	var deck_side := "top" if region_id == "haven" else "bottom"
 	var places := {"top": Vector2(-APRON, -APRON), "bottom": Vector2(-APRON, size.y), "left": Vector2(-APRON, 0), "right": Vector2(size.x, 0)}
 	for side in places:
+		# Islands with a continuous sky retain a single old painting as
+		# the source for their existing north or south timber deck.
+		if open_sky and side != deck_side:
+			continue
 		var hd_file := HD_DIR + "%s_apron_%s.webp" % [region_id, side]
 		var hd := ResourceLoader.exists(hd_file)
 		var texture: Texture2D = (load(hd_file) as Texture2D) if hd else _texture("%s_apron_%s.png" % [region_id, side])
@@ -373,11 +437,12 @@ func _add_apron() -> void:
 		if hd:
 			sprite.scale = Vector2.ONE / HD_K
 		add_child(sprite)
-		if region_id == "greenreach" and side == "bottom" and hd:
+		if open_sky and hd:
+			sprite.hide()
 			# The painting ends the deck 18 px before the sky ends. Let it
 			# continue all the way to the new lower limit of the camera.
 			sprite.scale.y *= float(APRON) / (APRON - 18.0)
-			_southern_landing(sprite, size)
+			_southern_landing(sprite, size, side == "top")
 	var sky := SkyParallax.new()
 	sky.name = "SkyParallax"
 	add_child(sky)
@@ -399,6 +464,11 @@ func _add_apron() -> void:
 		if not outlet_path.is_empty() and ResourceLoader.exists(outlet_path):
 			outlet_scene = load(outlet_path) as PackedScene
 		rim.setup(size, region_id, gaps, terrain.get("waterfalls", []), outlet_scene)
+		if open_sky:
+			rim.add_shores(size, RegionCatalog.get_region(region_id).get("gates", []), region_id)
+			for lamp in rim.bridge_lamps:
+				_add_halo(lamp.position)
+				_add_glow(lamp.position, rim_style == "night")
 		if rim_style == "night":
 			rim.modulate = Color(0.55, 0.7, 0.95)
 	# Sky islands smaller than the map: the sky and cliffs inside the map edge.
@@ -420,6 +490,9 @@ func _add_apron() -> void:
 	drift.set("area", Rect2(-APRON, -APRON, size.x + APRON * 2, size.y + APRON * 2))
 	drift.set("night", is_night())
 	drift.set("texture_paths", terrain.get("sky_clouds", []))
+	if open_sky:
+		drift.set("count", 6)
+		drift.modulate.a = 0.6
 	add_child(drift)
 	var shadows := Node2D.new()
 	shadows.name = "CloudShadows"
@@ -428,30 +501,25 @@ func _add_apron() -> void:
 	shadows.set("area", Rect2(Vector2.ZERO, size))
 	add_child(shadows)
 
-func _southern_landing(apron: Sprite2D, size: Vector2) -> void:
-	# Hide the join between side strips and the southern sky in the clouds.
-	for x in [-94.0, size.x + 94.0]:
-		var cloud := Sprite2D.new()
-		cloud.texture = load(HD_DIR + "sky/cloud_bank.png")
-		cloud.scale = Vector2.ONE * 0.74
-		cloud.position = Vector2(x, size.y)
-		cloud.z_index = -106
-		cloud.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		add_child(cloud)
+func _southern_landing(apron: Sprite2D, size: Vector2, north: bool = false) -> void:
 	for gate in RegionCatalog.get_region(region_id).get("gates", []):
 		var at := _vec(gate.get("position"))
-		if at.y < size.y - 80.0:
+		if (north and at.y > 80.0) or (not north and at.y < size.y - 80.0):
 			continue
 		# The apron owns this bridge. Raise just its planks above CliffRim
 		# so the painted rock face cannot block the way down to the deck.
 		var deck := Sprite2D.new()
-		deck.name = "SouthDeck"
+		deck.name = "NorthDeck" if north else "SouthDeck"
 		deck.texture = apron.texture
 		deck.scale = apron.scale
 		deck.centered = false
-		deck.position = Vector2(at.x - 46.0, size.y)
+		deck.position = Vector2(at.x - 46.0, -APRON if north else size.y)
 		deck.region_enabled = true
-		deck.region_rect = Rect2((deck.position.x + APRON) * HD_K, 0, 134.0 * HD_K, (APRON - 18.0) * HD_K)
+		deck.region_rect = Rect2((deck.position.x + APRON) * HD_K, 18.0 * HD_K if north else 0.0, 134.0 * HD_K, (APRON - 18.0) * HD_K)
+		if region_id != "greenreach":
+			# The older, smaller lands have narrow pennant gates.
+			deck.scale *= 0.74
+			deck.position = Vector2(at.x - 52, -APRON * 0.74 if north else size.y)
 		deck.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		deck.z_index = -97
 		var material := ShaderMaterial.new()
@@ -554,6 +622,7 @@ const WINDOWS := {
 	"village_hall": [Vector2(-37, -31), Vector2(8, -64), Vector2(4, -30)],
 	"village_house_small": [Vector2(-11, -22), Vector2(19, -20)],
 	"village_house_large": [Vector2(-25, -27), Vector2(5, -59), Vector2(28, -26)],
+	"village_house_wine": [Vector2(-15, -29), Vector2(20, -27)],
 	"village_house_slate": [Vector2(-15, -31), Vector2(21, -28)],
 	"village_lamp": [Vector2(4, -26)],
 	"decor_stall_blue": [Vector2(-14, -33), Vector2(23, -33)],
@@ -704,6 +773,27 @@ static func _near_trail(trails: Array, at: Vector2, distance: float) -> bool:
 			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < distance:
 				return true
 	return false
+
+## Old saves can place the hero inside a relocated cottage or a tree. The
+## navigation map isn't synchronised until the next physics frame, so check
+## the static footprints used to build it. Preserve valid positions exactly.
+func safe_village_position(saved: Vector2, collider: CollisionShape2D) -> Vector2:
+	var feet := collider.shape.get_rect()
+	feet.position += collider.position
+	var clear := func(at: Vector2) -> bool:
+		var footprint := Rect2(at + feet.position, feet.size)
+		for wall in _wall_rects:
+			if wall.intersects(footprint):
+				return false
+		return true
+	if clear.call(saved):
+		return saved
+	for distance in range(4, 97, 4):
+		for direction in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
+			var candidate: Vector2 = saved + direction * distance
+			if clear.call(candidate):
+				return candidate
+	return GameSaveState.DEFAULT_PLAYER_POSITION
 
 ## Every solid rectangle, kept for the navigation mesh.
 var _wall_rects: Array[Rect2] = []

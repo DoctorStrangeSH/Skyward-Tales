@@ -148,16 +148,16 @@
   "placements": {
     "greenreach": {
       "kitchen": [
-        748,
-        744
+        858,
+        738
       ],
       "alchemy": [
         972,
         540
       ],
       "forge": [
-        470,
-        726
+        475,
+        740
       ]
     },
     "stone_pass": {
