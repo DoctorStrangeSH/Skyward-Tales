@@ -29,6 +29,25 @@ The broader legacy HD generator still requires its original local incoming
 pack. Do not confuse that older requirement with the self-contained first-island
 rebuild. Generated art changes must include the recipe and resulting assets.
 
+## Title, portraits and interface
+
+The new AI-generated illustrations in `assets/ui/` are source assets.
+Keep the left part of `skyward_dusk.png` clear for the title and menu.
+`starfall.png` opens the prologue and provides the night sky on the map.
+`faces.png` is a four-column, four-row sheet in the order specified by
+`scripts/face_atlas.gd`. The chibi animations remain separate.
+
+The following scripts copy the original PNGs from the owner's tracked
+ZIP files. Run them from the repository root to reproduce the new
+village decorations and HUD icons. Then import the project in Godot.
+
+    sh tools/art/extract_greenreach.sh
+    sh tools/art/extract_hud.sh
+    godot --headless --import
+
+Cinzel, Alegreya and Alegreya SC ship with their SIL Open Font Licenses
+in `assets/fonts/`. Include those licenses with redistributed builds.
+
 ## Runtime and scenes
 
 - Base viewport 640×360. HD world textures use two texture pixels per world
