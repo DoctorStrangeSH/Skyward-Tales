@@ -21,9 +21,13 @@ func _settle() -> void:
 		await process_frame
 
 func _run() -> void:
+	# The interaction selects the first occupied slot. Never operate on a
+	# player's manual save or autosave, even if the test slot itself is free.
+	for slot in range(1, SaveSystem.SLOTS + 1):
+		var existing := SaveSystem.slot_path(slot)
+		if FileAccess.file_exists(existing) or FileAccess.file_exists(SaveSystem.autosave_path_for(existing)):
+			return _fail("use an isolated user directory")
 	var path := SaveSystem.slot_path(3)
-	if FileAccess.file_exists(path) or FileAccess.file_exists(SaveSystem.autosave_path_for(path)):
-		return _fail("use an isolated user directory")
 	var old_save := {
 		"player": {"hero_name": "Арина", "hero_gender": "f", "inventory": {}, "equipment": {}},
 		"world": {"loot": [], "enemies": [], "herbs": [], "story_flags": {"ending_restore": true}},
