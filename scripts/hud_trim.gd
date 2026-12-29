@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Shared raised brass lip and ink inlay. All dimensions are HUD pixels.
+## Shared gilded frames. All dimensions are HUD pixels.
+const FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
 const INK := Color("0d1020")
 const TEXT := UiStyle.TEXT
 const GOLD := UiStyle.GOLD
@@ -11,24 +12,40 @@ const SHADE := Color("070812d6")
 static func art(id: String) -> Texture2D:
 	return WorldArt.texture("ui/hud/%s.png" % id)
 
-static func _plate(item: CanvasItem, rect: Rect2, cut: float, top: Color, bottom: Color) -> void:
-	var p := rect.position
-	var q := rect.end
-	var points := PackedVector2Array([
-		p + Vector2(0, cut), p + Vector2(cut, 0), Vector2(q.x - cut, p.y), Vector2(q.x, p.y + cut),
-		q - Vector2(0, cut), q - Vector2(cut, 0), Vector2(p.x + cut, q.y), Vector2(p.x, q.y - cut),
-	])
-	item.draw_polygon(points, PackedColorArray([top, top, top, top, bottom, bottom, bottom, bottom]))
+## Remove excess vertical font metrics from tightly stacked HUD lines.
+static var _compact: FontVariation
 
-static func frame(item: CanvasItem, rect: Rect2, cut: float = 6.0) -> void:
-	# Containers get a first draw before their children are measured.
-	if minf(rect.size.x, rect.size.y) <= cut * 2 + 3:
+static func label(text: String, size: int, color: Color) -> Label:
+	if _compact == null:
+		_compact = FontVariation.new()
+		_compact.base_font = FONT
+		_compact.spacing_top = -2
+		_compact.spacing_bottom = -2
+	var result := UiStyle.label(text, size, color)
+	result.add_theme_font_override("font", _compact)
+	result.add_theme_font_size_override("font_size", size)
+	return result
+
+## Preserve the curls of the square inventory frame on a wide HUD panel.
+## Sample the straight edge beside the sapphire to avoid stretching the gem.
+static func frame(item: CanvasItem, rect: Rect2) -> void:
+	const CORNER := 10.0
+	if minf(rect.size.x, rect.size.y) <= CORNER * 2:
 		return
-	_plate(item, Rect2(rect.position + Vector2(0, 1), rect.size).grow(1), cut + 1, Color("110f1ad6"), Color("09081194"))
-	_plate(item, rect, cut, Color("efcc86"), Color("926340"))
-	_plate(item, rect.grow(-1), cut - 0.5, Color("4a3128"), Color("2a1b22"))
-	_plate(item, rect.grow(-2), cut - 1, Color("323852"), Color("161323"))
-	_plate(item, rect.grow(-3), cut - 1.5, Color("191e35"), INK)
+	var edge := art("inventory_slot")
+	var a := rect.position
+	var b := rect.end - Vector2.ONE * CORNER
+	var span := b - a - Vector2.ONE * CORNER
+	item.draw_rect(Rect2(a + Vector2(2, 3), rect.size - Vector2(4, 3)), SHADE)
+	item.draw_texture_rect_region(edge, Rect2(a + Vector2.ONE * CORNER, span), Rect2(30, 30, 40, 40))
+	item.draw_texture_rect_region(edge, Rect2(a.x, a.y, CORNER, CORNER), Rect2(0, 8, 32, 32))
+	item.draw_texture_rect_region(edge, Rect2(b.x, a.y, CORNER, CORNER), Rect2(67, 8, 32, 32))
+	item.draw_texture_rect_region(edge, Rect2(a.x, b.y, CORNER, CORNER), Rect2(0, 68, 32, 32))
+	item.draw_texture_rect_region(edge, Rect2(b.x, b.y, CORNER, CORNER), Rect2(67, 68, 32, 32))
+	item.draw_texture_rect_region(edge, Rect2(a.x + CORNER, a.y, span.x, CORNER), Rect2(25, 8, 4, 32))
+	item.draw_texture_rect_region(edge, Rect2(a.x + CORNER, b.y, span.x, CORNER), Rect2(40, 68, 20, 32))
+	item.draw_texture_rect_region(edge, Rect2(a.x, a.y + CORNER, CORNER, span.y), Rect2(0, 40, 32, 20))
+	item.draw_texture_rect_region(edge, Rect2(b.x, a.y + CORNER, CORNER, span.y), Rect2(67, 40, 32, 20))
 
 static func jewel(item: CanvasItem, at: Vector2, radius: float = 3.0) -> void:
 	var a := at - Vector2(0, radius)

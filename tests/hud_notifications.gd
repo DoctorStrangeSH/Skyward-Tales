@@ -63,7 +63,7 @@ func _run() -> void:
 	for _i in range(4):
 		await process_frame
 	var notice := (hud.toasts.get_child(0) as Control).get_global_rect()
-	if not _verify(not notice.intersects(hud.vitals.get_global_rect()) and not notice.intersects(hud.minimap.get_global_rect()), "wrapped notice fits between portrait and map"):
+	if not _verify(not notice.intersects(hud.vitals.get_global_rect()) and not notice.intersects(hud.minimap.get_global_rect()), "wrapped notice fits between vitals and map"):
 		return
 	var banner := hud.title_card.get_global_rect()
 	if not _verify(is_equal_approx(banner.get_center().x, 320.0) and banner.end.y < 155 and not banner.intersects(hud.minimap.get_global_rect()), "long chapter title fits above player"):
@@ -104,5 +104,28 @@ func _run() -> void:
 	if not _verify(pause.main_page.visible, "reopening pause returns to the main page"):
 		return
 	hud._set_paused(false)
-	print("HUD NOTIFICATIONS OK: toast stack, tips, settings, pause pages")
+	# All six shortcuts switch tabs in the same window that Tab recalls.
+	var bar := hud.action_bar
+	var frame := bar.get_global_rect()
+	if not _verify(frame.size.x <= 380 and frame.size.y <= 48 and absf(frame.get_center().x - 320) <= 1, "compact, centred hotbar"):
+		return
+	if not _verify(hud.vitals.size.x <= 158 and hud.vitals.size.y <= 41 and hud.minimap.size.y <= 94, "compact HUD corners"):
+		return
+	for id in ["hero", "journal", "map", "talents", "craft", "bestiary"]:
+		var shortcut := bar.shortcut_buttons.get(id) as Button
+		if not _verify(shortcut != null and frame.encloses(shortcut.get_global_rect()), "shortcut fits on action bar: " + id):
+			return
+		shortcut.pressed.emit()
+		await process_frame
+		if not _verify(game.input_handler.current_tab() == id and not bar.is_visible_in_tree(), "shortcut opens tab: " + id):
+			return
+		game.input_handler.close_tabs()
+		await process_frame
+		if not _verify(bar.is_visible_in_tree() and not paused, "return to play after tab: " + id):
+			return
+	(bar.menu_buttons["hero"] as Button).pressed.emit()
+	if not _verify(game.input_handler.current_tab() == "bestiary", "Tab button recalls last shortcut"):
+		return
+	game.input_handler.close_tabs()
+	print("HUD NOTIFICATIONS OK: toast stack, tips, settings, pause pages, book shortcuts")
 	quit(0)

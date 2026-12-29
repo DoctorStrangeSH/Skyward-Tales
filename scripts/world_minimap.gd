@@ -2,19 +2,19 @@ extends Control
 class_name WorldMinimap
 
 ## Minimap. `follow` (HUD): a window over the region's real thumbnail
-## (assets/world/<region>_mini.png, 1/3 scale, shown at 1/4.5) centred on the hero, sky
+## (assets/world/<region>_mini.png, 1/3 scale, shown at 1/6) centred on the hero, sky
 ## beyond the island's rim. Otherwise (M map) the whole region fitted in.
 ## Icons: quest givers (! / ?), exits, chests, sky stones, fishing spots,
 ## workshops, quest items, enemies (elites, bosses) and the hero's heading.
 
 const WORLD_SIZE := Vector2(1280.0, 864.0)
-const THUMB_SCALE := 4.5
-const HUD_SIZE := Vector2(150, 116)
-const AREA := Rect2(4, 18, 142, 94)
+const THUMB_SCALE := 6.0
+const HUD_SIZE := Vector2(148, 92)
+const AREA := Rect2(5, 17, 138, 70)
 const Trim := preload("res://scripts/hud_trim.gd")
 
 var region_id: String = "greenreach"
-var hero_position: Vector2 = Vector2(270, 625)
+var hero_position: Vector2 = GameSaveState.DEFAULT_PLAYER_POSITION
 var facing := Vector2.DOWN
 var known_landmarks: Dictionary = {}
 ## Live icons this frame: {"kind", "position": Vector2, "label"?}.
@@ -90,64 +90,122 @@ func _draw() -> void:
 	if follow:
 		Trim.frame(self, Rect2(Vector2.ZERO, HUD_SIZE))
 		_draw_region_banner()
-	# Beyond the island: sky (or rock underground).
+	# At 1280×720 every pixel in the HD thumbnail maps to one screen pixel.
+	# Align the texture to the display so movement keeps the ground sharp.
+	var world_rect := Rect2(_origin(), _world_size() * _scale())
+	if follow:
+		var scale_factor := get_screen_transform().get_scale()
+		world_rect.position = (world_rect.position * scale_factor).round() / scale_factor
+	var sky_visible := not cave and not world_rect.encloses(area)
 	if cave:
 		draw_rect(area, Color("201b2b"))
-	elif follow:
-		var beyond := Color("476792")
-		if style == "ash":
-			beyond = Color("583933")
-		elif style in ["night", "marsh", "rift"]:
-			beyond = Color("333d6b")
-		draw_rect(area, beyond)
-		draw_texture_rect(WorldOverview.MIST, area, false, Color("d9eaff99"))
-	else:
+	elif not follow:
 		draw_texture_rect(WorldOverview.SKY, area, false, Color("8898bd"))
+	elif sky_visible:
+		_draw_horizon(area, style)
+		if region_id == "greenreach":
+			_draw_shores(area, world_rect)
 	var texture := _texture()
-	var world_rect := Rect2(_origin(), _world_size() * _scale())
-	var visible := world_rect.intersection(area)
-	if texture != null and visible.has_area():
-		var source := Rect2((visible.position - world_rect.position) / world_rect.size * texture.get_size(), visible.size / world_rect.size * texture.get_size())
-		draw_texture_rect_region(texture, visible, source)
-	elif visible.has_area():
-		draw_rect(visible, RegionCatalog.map_color(region_id))
-	if visible.has_area() and not cave and not world_rect.encloses(area):
-		# The island rim.
-		draw_rect(world_rect.intersection(area.grow(1)), Color(0.3, 0.24, 0.2, 0.9), false, 1.0)
+	if texture != null:
+		_draw_clipped(texture, world_rect, area)
+	elif world_rect.intersects(area):
+		draw_rect(world_rect.intersection(area), RegionCatalog.map_color(region_id))
+	if follow and sky_visible and region_id == "greenreach":
+		_draw_bridges(area, world_rect)
+	elif not follow and sky_visible and world_rect.intersects(area):
+		draw_rect(world_rect.intersection(area.grow(1)), Color("4d3d33e6"), false, 1.0)
+	var arrows: Array = []
 	for marker in _all_markers():
 		var at := _map_point(marker["position"])
 		var kind: String = marker["kind"]
 		if not area.grow(-2).has_point(at):
 			if kind in ["goal_main", "goal_gate"]:
-				_draw_edge_arrow(area, at, Color(1.0, 0.78, 0.2), 1.4)
+				arrows.append([at, QuestColors.GOLD, 1.4])
 			elif kind in ["goal_side", "ready", "quest"]:
-				_draw_edge_arrow(area, at, QuestColors.GOLD if bool(marker.get("main", false)) else QuestColors.BLUE)
+				arrows.append([at, QuestColors.GOLD if bool(marker.get("main", false)) else QuestColors.BLUE, 1.0])
 			elif kind in ["gate", "treasure", "rift"] and follow:
-				_draw_edge_arrow(area, at, Color(0.95, 0.95, 0.8, 0.7))
+				arrows.append([at, Color(0.95, 0.95, 0.8, 0.8), 0.85])
 			continue
 		_draw_marker(kind, at, str(marker.get("label", "")), bool(marker.get("main", false)))
+	# Closely aligned exits share a pointer. Story and quest arrows win.
+	var tips := PackedVector2Array()
+	arrows.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	for arrow in arrows:
+		_draw_edge_arrow(area, arrow[0], arrow[1], arrow[2], tips)
 	_draw_hero(_map_point(hero_position))
 	if not follow:
 		draw_rect(area, Color("a18156"), false, 1.0)
 	if follow:
 		draw_rect(area.grow(-1), Color("0d0e2570"), false, 2.0)
 		draw_rect(area.grow(0.5), Color("8a714d"), false, 1.0)
-		Trim.jewel(self, Vector2(4, 112), 3)
-		Trim.jewel(self, Vector2(146, 112), 3)
+
+func _draw_clipped(texture: Texture2D, destination: Rect2, clip: Rect2, tint: Color = Color.WHITE) -> void:
+	var visible := destination.intersection(clip)
+	if visible.has_area():
+		var factor := texture.get_size() / destination.size
+		var source := Rect2((visible.position - destination.position) * factor, visible.size * factor)
+		draw_texture_rect_region(texture, visible, source, tint)
+
+func _draw_horizon(area: Rect2, style: String) -> void:
+	var night := style in ["night", "marsh", "rift"] or day_time >= 0.8 or (day_time >= 0 and day_time < 0.22)
+	var sky := Color("334575") if night else Color("348acf")
+	if style == "ash":
+		sky = Color("583933")
+	var light := sky.lightened(0.42)
+	var corners := PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+	draw_polygon(corners, PackedColorArray([sky, sky, light, light]))
+	var clouds := Color("bccaff80") if night else Color("ffffffd8")
+	var drift := 4.0 * sin(_clock * 0.15)
+	for side in [area.position.x, area.end.x - 62]:
+		for y in [area.position.y + 3, area.end.y - 28]:
+			_draw_clipped(WorldOverview.MIST, Rect2(side - 7 + drift, y, 76, 35), area, clouds)
+	if style not in SkyParallax.NO_ISLANDS:
+		var tint := Color("94a8d7") if night else Color.WHITE
+		_draw_clipped(WorldOverview.CASTLE, Rect2(area.position + Vector2(4, 2), Vector2(23, 26)), area, tint)
+		_draw_clipped(WorldOverview.MILL, Rect2(area.end - Vector2(26, 26), Vector2(22, 25)), area, tint)
+
+## Draw only the visible stretch of the cliffs, underneath the thumbnail.
+func _draw_shores(area: Rect2, world: Rect2) -> void:
+	for side in [world.position.x, world.end.x]:
+		if side < area.position.x or side > area.end.x:
+			continue
+		var pillar := WorldArt.texture("world_hd/cliffs/cliff_pillar.png")
+		var first := maxi(0, floori((area.position.y - world.position.y - 20) / 9.0))
+		for i in range(first, first + 12):
+			var y := world.position.y + i * 9.0
+			if y > world.end.y:
+				break
+			var radius := 5.2 + sin(i * 2.4) * 1.4
+			_draw_clipped(pillar, Rect2(side - radius, y, radius * 2, 20), area)
+
+## Match the horizontal gates placed by CliffRim.
+func _draw_bridges(area: Rect2, world: Rect2) -> void:
+	var size_x := _world_size().x
+	var bridge := WorldArt.texture("world_hd/cliffs/wide_rope_bridge.png")
+	for gate in RegionCatalog.get_region(region_id).get("gates", []):
+		var pos: Array = gate["position"]
+		var west := float(pos[0]) < 80
+		if not west and float(pos[0]) < size_x - 80:
+			continue
+		var start := Vector2(-328 if west else size_x - 12, float(pos[1]) - 70)
+		_draw_clipped(bridge, Rect2(world.position + start * _scale(), Vector2(342, 111) * _scale()), area)
 
 func _draw_region_banner() -> void:
-	var font := UiFont.font()
 	var title := RegionCatalog.display_name(region_id)
-	var season := season_label if not season_label.is_empty() else "ур. %d" % RegionCatalog.level(region_id)
-	var available := 127.0 - font.get_string_size(season, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x
-	var left := 6.0
-	# Reserve the full name for longer regions, even with a five-letter season.
-	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x <= available - 20:
-		draw_texture_rect(Trim.art("compass"), Rect2(3, 1, 17, 17), false)
-		left = 20.0
-	draw_string(font, Vector2(left, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available - left, UiFont.BASE, Trim.TEXT)
-	draw_string(font, Vector2(0, 13), season, HORIZONTAL_ALIGNMENT_RIGHT, 131, UiFont.BASE, Trim.TEAL)
-	_draw_sky_clock(Vector2(140, 10))
+	var level := "ур. %d" % RegionCatalog.level(region_id)
+	var right := HUD_SIZE.x - 20
+	var level_width := Trim.FONT.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var season_width := Trim.FONT.get_string_size(season_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	if season_width > 0:
+		draw_string(Trim.FONT, Vector2(0, 13), season_label, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, Trim.TEAL)
+		right -= season_width + 5
+	draw_string(Trim.FONT, Vector2(0, 13), level, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, UiStyle.TITLE)
+	var available := right - level_width - 12
+	var title_size := 11
+	while title_size > 8 and Trim.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
+		title_size -= 1
+	draw_string(Trim.FONT, Vector2(8, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available, title_size, Trim.TEXT)
+	_draw_sky_clock(Vector2(HUD_SIZE.x - 11, 10))
 
 ## Discovered landmarks (saved) and live icons together.
 func _all_markers() -> Array:
@@ -261,7 +319,7 @@ func _draw_sky_clock(at: Vector2) -> void:
 func _draw_diamond(at: Vector2, radius: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius), at + Vector2(radius, 0), at + Vector2(0, radius), at + Vector2(-radius, 0)]), color)
 
-func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float = 1.0) -> void:
+func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float, tips: PackedVector2Array) -> void:
 	var center := area.get_center()
 	var direction := (at - center).normalized()
 	var inner := area.grow(-5)
@@ -271,6 +329,10 @@ func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float =
 	if absf(direction.y) > 0.001:
 		t = minf(t, ((inner.end.y if direction.y > 0 else inner.position.y) - center.y) / direction.y)
 	var tip := center + direction * t
+	for other in tips:
+		if other.distance_squared_to(tip) < 70.0:
+			return
+	tips.append(tip)
 	var side := Vector2(-direction.y, direction.x)
 	var a := tip + direction * 3.0 * size_mult
 	var b := tip - direction * 2.0 * size_mult + side * 2.5 * size_mult

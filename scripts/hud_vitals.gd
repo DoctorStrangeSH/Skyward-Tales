@@ -1,15 +1,11 @@
 extends Control
 class_name HudVitals
 
-## Portrait, level, purse and vitals. XP and unspent points live on ActionBar.
+## Level, purse and vitals. XP and unspent points live on ActionBar.
 const Trim := preload("res://scripts/hud_trim.gd")
-const FaceAtlas := preload("res://scripts/face_atlas.gd")
-const BADGE := Vector2(23, 25)
-const PORTRAIT_RADIUS := 19.0
-const WIDTH := 174
-const HEIGHT := 53
-const HP := Color("ce414d")
-const MP := Color("428fdb")
+const WIDTH := 156
+const HEIGHT := 40
+const BADGE := Vector2(21, 20)
 
 var level: int = 1
 var health: int = 100
@@ -18,8 +14,6 @@ var mana: int = 60
 var max_mana: int = 60
 var gold: int = 0
 var _name := ""
-var _portrait: AtlasTexture
-var _gender := ""
 var _trail := 0.0
 
 func _ready() -> void:
@@ -41,9 +35,6 @@ func set_values(player: PlayerCharacter) -> void:
 	max_mana = maxi(1, player.max_mana)
 	gold = player.gold
 	_name = player.hero_name
-	if _gender != player.hero_gender:
-		_gender = player.hero_gender
-		_portrait = FaceAtlas.get_face("hero_" + _gender) as AtlasTexture
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -56,53 +47,46 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var font := UiFont.font()
-	Trim.frame(self, Rect2(11, 2, WIDTH - 11, 49))
-	_draw_portrait()
+	var font := Trim.FONT
+	Trim.frame(self, Rect2(Vector2.ZERO, size))
+	_draw_level()
+	_bar(3, float(health) / max_health, "%d/%d" % [health, max_health], "health", _trail)
+	_bar(15, float(mana) / max_mana, "%d/%d" % [mana, max_mana], "mana")
 	# The purse takes only the space needed by the number, even above 9999.
 	var amount := str(gold)
-	var width := font.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x
-	var coin_x := WIDTH - 22 - width
+	var width := font.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var coin_x := WIDTH - 23 - width
 	var hero := _name
-	if font.get_string_size(hero, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x > coin_x - 50:
-		while hero.length() > 0 and font.get_string_size(hero + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x > coin_x - 50:
+	if font.get_string_size(hero, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > coin_x - 46:
+		while hero.length() > 0 and font.get_string_size(hero + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > coin_x - 46:
 			hero = hero.left(-1)
 		hero += "…"
-	draw_string(font, Vector2(47, 15), hero, HORIZONTAL_ALIGNMENT_LEFT, coin_x - 50, UiFont.BASE, Trim.TEXT)
-	draw_texture_rect(Trim.art("coins"), Rect2(coin_x, 5, 13, 13), false)
-	draw_string(font, Vector2(coin_x + 14, 15), amount, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE, Trim.GOLD)
-	_bar(20, float(health) / max_health, HP, "%d/%d" % [health, max_health], "health", _trail)
-	_bar(34, float(mana) / max_mana, MP, "%d/%d" % [mana, max_mana], "mana")
+	draw_string(font, Vector2(43, 35), hero, HORIZONTAL_ALIGNMENT_LEFT, coin_x - 46, 10, Trim.TEXT)
+	draw_texture_rect(Trim.art("coins"), Rect2(coin_x, 26, 12, 12), false)
+	draw_string(font, Vector2(coin_x + 13, 35), amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UiStyle.TITLE)
 
-func _draw_portrait() -> void:
-	draw_circle(BADGE + Vector2.DOWN, 23.0, Trim.SHADE)
-	draw_circle(BADGE, 21.0, Trim.INK)
-	if _portrait != null:
-		# Use the same portrait as the picker, clipped to the level medallion.
-		var points := PackedVector2Array()
-		var uv := PackedVector2Array()
-		for i in 32:
-			var dir := Vector2.from_angle(i * TAU / 32.0)
-			points.append(BADGE + dir * PORTRAIT_RADIUS)
-			uv.append((_portrait.region.get_center() + dir * _portrait.region.size * 0.5) / _portrait.atlas.get_size())
-		draw_polygon(points, PackedColorArray([Color.WHITE]), uv, _portrait.atlas)
-	draw_texture_rect(Trim.art("level_badge_rim"), Rect2(0, 2, 46, 46), false, Color("eed9c9"))
-	Trim.frame(self, Rect2(11, 39, 24, 14), 5)
-	draw_string(UiFont.font(), Vector2(11, 49), str(level), HORIZONTAL_ALIGNMENT_CENTER, 24, UiFont.BASE, Trim.TEXT)
+func _draw_level() -> void:
+	draw_circle(BADGE, 14, Trim.INK)
+	draw_circle(BADGE + Vector2.DOWN, 11, Color("352740"))
+	draw_circle(BADGE + Vector2.DOWN, 9.5, Color("241932"))
+	draw_texture_rect(Trim.art("medallion_rim"), Rect2(2, 2, 38, 35), false)
+	var font := UiStyle.DISPLAY_FONT
+	var font_size := 17 if level < 10 else 14
+	draw_string(font, Vector2(5, 25), str(level), HORIZONTAL_ALIGNMENT_CENTER, 32, font_size, Color("ffedb9"))
 
-func _bar(y: int, ratio: float, color: Color, label: String, kind: String, trail: float = 0.0) -> void:
+func _bar(y: int, ratio: float, label: String, kind: String, trail: float = 0.0) -> void:
 	ratio = clampf(ratio, 0.0, 1.0)
-	var rect := Rect2(60, y, 104, 10)
-	draw_texture_rect(Trim.art(kind), Rect2(45, y - 2, 14, 14), false)
-	draw_rect(rect.grow(1), Color("736053"))
-	draw_rect(rect, Color("070717"))
+	var bar := Trim.art(kind + "_bar")
+	# Three slices horizontally, keeping both golden finials round.
+	draw_texture_rect_region(bar, Rect2(41, y, 12, 13), Rect2(0, 0, 45, 52))
+	draw_texture_rect_region(bar, Rect2(53, y, 84, 13), Rect2(45, 0, 154, 52))
+	draw_texture_rect_region(bar, Rect2(137, y, 12, 13), Rect2(199, 0, 45, 52))
+	var track := Rect2(49, y + 3, 92, 7)
+	if ratio < 1:
+		draw_rect(Rect2(track.position + Vector2.RIGHT * track.size.x * ratio, Vector2(track.size.x * (1 - ratio), track.size.y)), Trim.SHADE)
 	if trail > ratio:
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x * trail, rect.size.y)), Color("e6ad65"))
-	if ratio > 0.0:
-		var fill := Trim.art(kind + "_fill")
-		var inner := Rect2(rect.position, Vector2(rect.size.x * ratio, rect.size.y))
-		draw_rect(inner, color)
-		draw_texture_rect_region(fill, inner, Rect2(0, 0, fill.get_width() * ratio, fill.get_height()), Color(1, 1, 1, 0.7))
-	var at := rect.position + Vector2(0, 8)
-	draw_string_outline(UiFont.font(), at, label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, UiFont.BASE, 2, Trim.SHADE)
-	draw_string(UiFont.font(), at, label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, UiFont.BASE, Color.WHITE)
+		draw_rect(Rect2(track.position + Vector2.RIGHT * track.size.x * ratio, Vector2(track.size.x * (trail - ratio), track.size.y)), Color("e6ad65"))
+	var at := Vector2(41, y + 10)
+	draw_string_outline(Trim.FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 108, 10, 2, Trim.SHADE)
+	draw_string(Trim.FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 108, 10, Color.WHITE)
+	draw_texture_rect(Trim.art(kind), Rect2(35, y, 13, 13), false)

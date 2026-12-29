@@ -2,17 +2,17 @@ extends PanelContainer
 class_name ActionBar
 
 ## The bottom panel: mouse attacks (ЛКМ/ПКМ), skills 1–4 (drop targets),
-## dodge, potions, the experience line and a button for every window.
+## dodge, potions, the experience line and shortcuts to the book tabs.
 const Trim := preload("res://scripts/hud_trim.gd")
 
 signal skill_dropped(slot_index: int, skill_id: String)
-## Asks main to act as if this key was pressed (C, J, M, T, B, K).
+## Use the same input routes as keyboard controls, including Tab recall.
 signal menu_requested(keycode: int)
 
-## One button for the one tabbed window (owner's list №28).
-const MENU := [
-	["hero", KEY_TAB, "Меню игры — Tab\nГерой I · Журнал J · Карта M · Таланты T · Бестиарий K · Занятия L · Ремесло B"],
-]
+const SHORTCUTS := {
+	"hero": "equipment", "journal": "quests", "map": "map",
+	"talents": "experience", "craft": "anvil", "bestiary": "bestiary",
+}
 
 var mouse_slots: Array = []
 ## The seven slots main fills: skills 1–4, dodge, Q, R.
@@ -20,18 +20,25 @@ var slots: Array = []
 var xp_bar: ProgressBar
 var xp_label: Label
 var menu_buttons: Dictionary = {}
+var shortcut_buttons: Dictionary = {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var padding := StyleBoxEmpty.new()
-	padding.set_content_margin_all(4)
+	padding.set_content_margin_all(5)
+	padding.content_margin_top = 6
 	padding.content_margin_left = 9
 	padding.content_margin_right = 9
 	add_theme_stylebox_override("panel", padding)
+	var content := HBoxContainer.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 3)
+	add_child(content)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 1)
+	column.add_theme_constant_override("separation", 0)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(column)
+	content.add_child(column)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -51,33 +58,25 @@ func _ready() -> void:
 		row.add_child(slot)
 		slots.append(slot)
 	_divider(row)
-	var menu := GridContainer.new()
-	menu.columns = 1
-	menu.add_theme_constant_override("h_separation", 1)
-	menu.add_theme_constant_override("v_separation", 0)
+	var menu := _button("inventory", HotbarSlot.SIZE, "Меню игры — Tab", KEY_TAB)
+	menu.tooltip_text += "\nПоследняя открытая вкладка"
 	row.add_child(menu)
-	for entry in MENU:
-		var button := Button.new()
-		button.custom_minimum_size = HotbarSlot.SIZE
-		button.focus_mode = Control.FOCUS_NONE
-		button.accessibility_name = "Меню игры — Tab"
-		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.tooltip_text = str(entry[2])
-		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		button.draw.connect(func() -> void:
-			button.draw_texture_rect(Trim.art("bag"), Rect2(0, 0, 26, 26), false)
-			button.draw_string(UiFont.font(), Vector2(0, 35), "Tab", HORIZONTAL_ALIGNMENT_CENTER, 26, UiFont.BASE, Trim.GOLD))
-		for state in ["normal", "hover", "pressed"]:
-			var box := StyleBoxFlat.new()
-			box.bg_color = {"normal": Color.TRANSPARENT, "hover": Color("36535d"), "pressed": Color("24414b")}[state]
-			box.set_corner_radius_all(2)
-			box.set_content_margin_all(0)
-			button.add_theme_stylebox_override(state, box)
-		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var keycode: int = entry[1]
-		button.pressed.connect(func() -> void: menu_requested.emit(keycode))
-		menu.add_child(button)
-		menu_buttons[str(entry[0])] = button
+	menu_buttons["hero"] = menu
+	_divider(content)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 1)
+	grid.add_theme_constant_override("v_separation", 1)
+	grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	content.add_child(grid)
+	for id in SHORTCUTS:
+		for tab in MenuTabs.TABS:
+			if tab[0] != id:
+				continue
+			var key := str(tab[2])
+			var button := _button(SHORTCUTS[id], Vector2(17, 17), "%s — %s" % [tab[1], key], key.unicode_at(0))
+			grid.add_child(button)
+			shortcut_buttons[id] = button
 	var xp_row := HBoxContainer.new()
 	xp_row.add_theme_constant_override("separation", 4)
 	xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,13 +97,36 @@ func _ready() -> void:
 	xp_bar.add_theme_stylebox_override("background", back)
 	xp_bar.add_theme_stylebox_override("fill", fill)
 	xp_row.add_child(xp_bar)
-	xp_label = UiStyle.label("", 9, Trim.TEAL)
+	xp_label = Trim.label("", 9, Trim.TEAL)
 	xp_row.add_child(xp_label)
+
+func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = extent
+	button.focus_mode = Control.FOCUS_NONE
+	button.accessibility_name = caption
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.tooltip_text = caption
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	button.draw.connect(func() -> void:
+		var picture := Rect2(Vector2.ZERO, extent)
+		var large := key == KEY_TAB
+		if large:
+			picture = Rect2(2, 0, 20, 20)
+		button.draw_texture_rect(Trim.art(art_id), picture, false)
+		if large:
+			HotbarSlot.draw_key(button, "Tab", Trim.GOLD))
+	for state in ["normal", "hover", "pressed"]:
+		var tint := Color("1e182f") if state == "normal" else Color("20414b")
+		var box := UiStyle.inset(tint, Color("7d5f44") if state == "normal" else Trim.GOLD, 0)
+		box.set_corner_radius_all(2)
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.pressed.connect(func() -> void: menu_requested.emit(key))
+	return button
 
 func _draw() -> void:
 	Trim.frame(self, Rect2(Vector2.ZERO, size))
-	for edge in [2, size.x - 2]:
-		Trim.jewel(self, Vector2(edge, floorf(size.y / 2.0)), 4.0)
 
 func _divider(row: HBoxContainer) -> void:
 	var line := ColorRect.new()

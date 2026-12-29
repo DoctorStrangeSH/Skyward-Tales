@@ -44,10 +44,10 @@ func push(text: String, duration: float = 2.5, kind: String = "info") -> void:
 	panel.draw.connect(func() -> void:
 		for x in [4.5, panel.size.x - 4.5]:
 			Trim.jewel(panel, Vector2(x, panel.size.y * 0.5), 2.5))
-	var label := UiStyle.label(text, 9, Trim.TEAL if kind == "tip" else Trim.TEXT)
+	var label := Trim.label(text, 11, Trim.TEAL if kind == "tip" else Trim.TEXT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var max_width := size.x - INSET * 2.0
-	if UiFont.font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x > max_width:
+	if Trim.FONT.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x > max_width:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(max_width, 0)
 	panel.add_child(label)

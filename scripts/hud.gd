@@ -153,12 +153,12 @@ func _ready() -> void:
 	root.add_child(buff_label)
 	buff_label.visible = false
 	buff_bar = BuffBar.new()
-	buff_bar.position = Vector2(446, 129)
+	buff_bar.position = Vector2(446, WorldMinimap.HUD_SIZE.y + 11)
 	buff_bar.size = Vector2(180, 40)
 	_navigation.add_child(buff_bar)
 
 	minimap = preload("res://scripts/world_minimap.gd").new() as WorldMinimap
-	minimap.position = Vector2(484, 6)
+	minimap.position = Vector2(634 - WorldMinimap.HUD_SIZE.x, 6)
 	_navigation.add_child(minimap)
 
 	world_map_view = WorldMapPanel.new()
@@ -220,7 +220,7 @@ func _ready() -> void:
 	message_label.visible = false
 	root.add_child(message_label)
 	toasts = ToastStack.new()
-	# Even long, wrapped notices fit between the portrait and the map.
+	# Even long, wrapped notices fit between the vitals and the map.
 	var notice_x := vitals.position.x + vitals.size.x + 8
 	toasts.position = Vector2(notice_x, 8)
 	toasts.size = Vector2(minimap.position.x - notice_x - 8, 60)
