@@ -20,6 +20,9 @@ func _run() -> void:
 	hero.max_health = 99999
 	hero.health = 99999
 	var ex := game.expeditions
+	# Six random runs can all miss the optional imp room. Exercise both
+	# special rooms reproducibly without changing the generation odds.
+	ex.rng.seed = 2401
 	var seen := {}
 	for run in 6:
 		ex.start()
