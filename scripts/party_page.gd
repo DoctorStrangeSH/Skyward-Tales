@@ -9,6 +9,11 @@ signal changed
 
 var crew: Crew
 var _slot_open: String = ""
+const JOIN_HINTS := {
+	"cartographer": "Присоединится по ходу сюжета.",
+	"hunter": "Завершите охоту на легенду.",
+	"captain_raina": "Завершите личную историю Миры.",
+}
 
 func populate(owner_crew: Crew) -> void:
 	crew = owner_crew
@@ -18,10 +23,7 @@ func populate(owner_crew: Crew) -> void:
 	add_theme_constant_override("separation", 4)
 	var ids := crew.active_ids()
 	if ids.is_empty():
-		var empty := UiStyle.label("В отряде пока никого. Мира пойдёт с вами по сюжету, Торен — после охоты на легенду, Рейна — после истории Миры.", 9, UiStyle.MUTED)
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.custom_minimum_size = Vector2(590, 0)
-		add_child(empty)
+		_show_future_companions()
 		return
 	if not ids.has(crew.selected):
 		crew.selected = ids[0]
@@ -44,12 +46,56 @@ func populate(owner_crew: Crew) -> void:
 			populate(crew))
 		pick.add_child(button)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 6)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(row)
 	row.add_child(_info_column(crew.selected))
 	row.add_child(_gear_column(crew.selected))
 	row.add_child(_skills_column(crew.selected))
+
+func _show_future_companions() -> void:
+	var title := UiStyle.heading("Возможные спутники", 15)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(title)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 8)
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(cards)
+	for id in Crew.IDS:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 6))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards.add_child(card)
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 6)
+		card.add_child(stack)
+		stack.add_child(_companion_scene(id, 122))
+		var info := Crew.info(id)
+		var name_label := UiStyle.heading(str(info.get("name", id)))
+		var role := UiStyle.label(str(info.get("role", "")), 9, UiStyle.TEAL)
+		var hint := UiStyle.label(str(JOIN_HINTS.get(id, "")), 9, UiStyle.MUTED)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for label in [name_label, role, hint]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			stack.add_child(label)
+
+func _companion_scene(id: String, height: int) -> TextureRect:
+	var crop := Rect2(556 * Crew.IDS.find(id), 105, 556, 390)
+	var scene := MenuTabs.landscape(crop, height, Color("8495ba"))
+	var portrait := UiStyle.icon("", 20)
+	var frame := AtlasTexture.new()
+	frame.atlas = WorldArt.texture("sprites/chibi/%s/idle.png" % RegionCatalog.portrait_id(id))
+	# Front-facing sprite in the centre of the first 64 px cell.
+	frame.region = Rect2(22, 21, 20, 20)
+	portrait.texture = frame
+	scene.add_child(portrait)
+	portrait.set_anchors_preset(Control.PRESET_CENTER)
+	var half_size := 30 if height > 60 else 20
+	portrait.offset_left = -half_size
+	portrait.offset_right = half_size
+	portrait.offset_top = -half_size
+	portrait.offset_bottom = half_size
+	return scene
 
 func _column(width: float, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
@@ -63,6 +109,7 @@ func _info_column(id: String) -> Control:
 	var s := crew.state(id)
 	var st := crew.stats(id)
 	var need := PlayerCharacter.xp_for_level(int(s["level"]))
+	box.add_child(_companion_scene(id, 44))
 	box.add_child(UiStyle.label("%s — уровень %d" % [str(Crew.info(id).get("name", id)), int(s["level"])], 10, UiStyle.TITLE))
 	var bar := ProgressBar.new()
 	bar.max_value = need
@@ -91,6 +138,8 @@ func _info_column(id: String) -> Control:
 		button.toggle_mode = true
 		button.button_pressed = str(s.get("stance", "defend")) == stance
 		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(56, 18)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", UiFont.px(8))
 		UiStyle.small_toggle(button)
 		var target: String = stance

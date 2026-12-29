@@ -33,8 +33,11 @@ func setup(id: String, data: Dictionary, lock_reason: String, on_bar: bool) -> v
 	line.add_child(text)
 	text.add_child(UiStyle.label(str(data.get("name", id)), 9, UiStyle.TEXT if locked.is_empty() else UiStyle.MUTED))
 	var info := ""
-	if not locked.is_empty():
-		info = ("откроется на ур. " + locked.trim_prefix("Ур. ")) if locked.begins_with("Ур.") else (locked if locked.begins_with("Учит") or locked.begins_with("Придёт") else locked.to_lower())
+	if locked.begins_with("Учит"):
+		# The full location remains in the details on hover.
+		info = locked.get_slice(",", 0)
+	elif not locked.is_empty():
+		info = ("откроется на ур. " + locked.trim_prefix("Ур. ")) if locked.begins_with("Ур.") else (locked if locked.begins_with("Придёт") else locked.to_lower())
 	elif CombatSkills.is_spell(id):
 		info = "заклинание"
 	else:
@@ -43,7 +46,9 @@ func setup(id: String, data: Dictionary, lock_reason: String, on_bar: bool) -> v
 			info += " · %d MP" % int(data.get("mana", 0))
 	if _on_bar:
 		info += " · на панели"
-	text.add_child(UiStyle.label(info, 7, Color(0.62, 0.9, 0.62) if _on_bar else Color(0.72, 0.74, 0.8)))
+	var status := UiStyle.label(info, 7, UiStyle.TEAL if _on_bar else UiStyle.MUTED)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(status)
 	mouse_entered.connect(func() -> void:
 		_hover = true
 		_restyle())
@@ -52,9 +57,10 @@ func setup(id: String, data: Dictionary, lock_reason: String, on_bar: bool) -> v
 		_restyle())
 
 func _restyle() -> void:
-	var box := UiStyle.inset(Color(0.24, 0.17, 0.11, 0.95) if _hover else Color(0.12, 0.085, 0.07, 0.9))
+	var box := UiStyle.inset(Color("22314d") if _hover else Color("121a2d"), Color("3c465e"))
 	if _on_bar:
-		box.border_color = Color(0.55, 0.8, 0.45)
+		box.border_color = UiStyle.TEAL
+		box.bg_color = Color("1d414d") if _hover else Color("162f3a")
 	elif _hover and locked.is_empty():
 		box.border_color = UiStyle.GOLD
 	add_theme_stylebox_override("panel", box)
@@ -67,5 +73,6 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at: Vector2) -> Variant:
 	if not locked.is_empty():
 		return null
-	set_drag_preview(UiStyle.drag_preview(_icon_path))
+	if is_inside_tree() and get_viewport().gui_is_dragging():
+		set_drag_preview(UiStyle.drag_preview(_icon_path))
 	return {"skill_id": skill_id, "from_slot": -1}

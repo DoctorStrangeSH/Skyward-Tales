@@ -6,6 +6,7 @@ class_name QuestJournalPanel
 
 var entry_list: VBoxContainer
 var detail_box: VBoxContainer
+var _detail_scroll: ScrollContainer
 var tab: String = "main"
 var tab_buttons: Dictionary = {}
 var selected_id: String = ""
@@ -34,7 +35,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 4)
 	box.add_child(top)
-	var title := _label("ЖУРНАЛ", 14, Color(1.0, 0.87, 0.57))
+	var title := UiStyle.heading("Журнал")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	for entry in TABS:
@@ -51,38 +52,35 @@ func _ready() -> void:
 		tab_buttons[tab_id] = button
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(row)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(210, 280)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	row.add_child(scroll)
 	entry_list = VBoxContainer.new()
-	entry_list.custom_minimum_size = Vector2(200, 0)
-	entry_list.add_theme_constant_override("separation", 3)
+	entry_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entry_list.add_theme_constant_override("separation", 5)
 	scroll.add_child(entry_list)
 	var detail_panel := PanelContainer.new()
-	detail_panel.custom_minimum_size = Vector2(356, 278)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.13, 0.75)
-	style.border_color = Color(0.55, 0.45, 0.25)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.set_content_margin_all(8)
-	detail_panel.add_theme_stylebox_override("panel", style)
+	detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_panel.add_theme_stylebox_override("panel", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 10))
 	# Long entries scroll instead of stretching the window off the screen.
-	var detail_scroll := ScrollContainer.new()
-	detail_scroll.custom_minimum_size = Vector2(368, 280)
-	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	row.add_child(detail_scroll)
-	detail_scroll.add_child(detail_panel)
+	_detail_scroll = ScrollContainer.new()
+	_detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(_detail_scroll)
+	_detail_scroll.add_child(detail_panel)
 	detail_box = VBoxContainer.new()
-	detail_box.add_theme_constant_override("separation", 5)
+	detail_box.add_theme_constant_override("separation", 7)
 	detail_panel.add_child(detail_box)
 	visible = false
 
 func show_tab(tab_id: String) -> void:
 	tab = tab_id
 	selected_id = ""
+	_detail_scroll.scroll_vertical = 0
 	if _quests != null:
 		populate(_quests, _player)
 
@@ -141,20 +139,32 @@ func populate(quests: QuestManager, player: PlayerCharacter = null) -> void:
 	if tab == "main" and director != null:
 		list = director.journal_entries() + list
 	if list.is_empty():
-		entry_list.add_child(_wrapped({"main": "Поговорите с жителями — история ждёт.", "side": "Нет побочных заданий. Ищите жителей с «!» над головой.", "done": "Пока ничего."}[tab], Color(0.7, 0.75, 0.8)))
+		entry_list.add_child(UiStyle.section({"main": "Сюжетные задания", "side": "Побочные задания", "done": "Выполненные задания"}[tab]))
+		entry_list.add_child(_wrapped({"main": "Поговорите с жителями, чтобы узнать, что случилось.", "side": "Ищите жителей с «!» над головой.", "done": "Здесь сохранятся ваши решения и награды."}[tab], UiStyle.MUTED))
+		detail_box.add_child(MenuTabs.landscape(Rect2(0, 0, 1672, 941), 198))
+		var empty := UiStyle.heading("Завершённых заданий пока нет" if tab == "done" else "Пока нет активных заданий", 14)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		detail_box.add_child(empty)
 		return
 	if selected_id.is_empty() or not list.any(func(e: Dictionary) -> bool: return e["id"] == selected_id):
 		selected_id = str(list[0]["id"])
 	for entry in list:
 		var button := Button.new()
 		var ready: bool = entry["progress"] >= entry["target"] and tab != "done"
-		button.text = "%s %s%s" % ["✓" if tab == "done" else (("★" if entry["main"] else "◆") if entry["tracked"] else "○"), entry["title"], "  ✓" if ready else ""]
+		var badge := "ready_to_turn_in" if tab == "done" or ready else ("main_story" if entry["main"] else "side_quest")
+		button.icon = WorldArt.texture("ui/hud/%s.png" % badge)
+		UiStyle.fit_icon(button, 19)
+		button.text = str(entry["title"])
+		if tab != "done" and not ready and not entry["tracked"]:
+			button.add_theme_color_override("icon_normal_color", Color("ffffff55"))
+			button.text = "○ " + button.text
+		button.tooltip_text = str(entry["title"])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
 		button.button_pressed = entry["id"] == selected_id
 		button.focus_mode = Control.FOCUS_NONE
 		button.clip_text = true
-		button.custom_minimum_size = Vector2(198, 20)
+		button.custom_minimum_size = Vector2(198, 24)
 		button.add_theme_font_size_override("font_size", UiFont.px(9))
 		UiStyle.small_toggle(button)
 		if ready:
@@ -162,6 +172,7 @@ func populate(quests: QuestManager, player: PlayerCharacter = null) -> void:
 		var quest_id := str(entry["id"])
 		button.pressed.connect(func() -> void:
 			selected_id = quest_id
+			_detail_scroll.scroll_vertical = 0
 			populate(_quests, _player))
 		entry_list.add_child(button)
 	for entry in list:
@@ -169,19 +180,28 @@ func populate(quests: QuestManager, player: PlayerCharacter = null) -> void:
 			_show_detail(entry, quests)
 
 func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
-	var color := Color(1.0, 0.86, 0.5) if entry["main"] else Color(0.7, 0.88, 1.0)
-	detail_box.add_child(_label(str(entry["title"]), 13, color))
+	var scene := Rect2(0, 106, 1672, 363) if entry["main"] else Rect2(0, 506, 1672, 363)
+	detail_box.add_child(MenuTabs.landscape(scene, 76))
+	var title := UiStyle.heading(str(entry["title"]), 16)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size.x = 330
+	detail_box.add_child(title)
 	var giver := giver_name(str(entry["id"]))
 	if not giver.is_empty():
-		detail_box.add_child(_label("Даёт: " + giver, 9, UiStyle.MUTED))
-	detail_box.add_child(_wrapped(StoryText.format(str(entry["description"])), Color(0.86, 0.9, 0.92), 330.0))
+		var line := HBoxContainer.new()
+		var face := RegionCatalog.portrait_id(giver)
+		if not face.is_empty():
+			line.add_child(UiStyle.icon("sprites/portraits/%s.png" % face, 16))
+		line.add_child(UiStyle.label(giver, 9, UiStyle.TEAL))
+		detail_box.add_child(line)
+	detail_box.add_child(_wrapped(StoryText.format(str(entry["description"])), UiStyle.TEXT, 330.0))
 	var done := tab == "done"
 	if not done:
 		var target := int(entry["target"])
 		if entry.get("gate", false):
-			detail_box.add_child(_label("Подготовка: %d / %d%s" % [entry["progress"], target, "  — глава открыта!" if entry.get("ready", false) else ""], 10, Color(0.6, 1.0, 0.6) if entry.get("ready", false) else UiStyle.TEXT))
+			detail_box.add_child(UiStyle.label("Подготовка: %d / %d%s" % [entry["progress"], target, "  — глава открыта!" if entry.get("ready", false) else ""], 10, Color(0.6, 1.0, 0.6) if entry.get("ready", false) else UiStyle.TEXT))
 		else:
-			detail_box.add_child(_label("Прогресс: %d / %d%s" % [entry["progress"], target, "  — можно сдать!" if entry["progress"] >= target else ""], 10, Color(0.6, 1.0, 0.6) if entry["progress"] >= target else UiStyle.TEXT))
+			detail_box.add_child(UiStyle.label("Прогресс: %d / %d%s" % [entry["progress"], target, "  — можно сдать!" if entry["progress"] >= target else ""], 10, Color(0.6, 1.0, 0.6) if entry["progress"] >= target else UiStyle.TEXT))
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(330, 6)
 		bar.show_percentage = false
@@ -192,14 +212,14 @@ func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
 			return
 		var track := Button.new()
 		var tracked: bool = bool(entry.get("tracked", true))
-		track.text = "◉ Отслеживается — на карте и в трекере" if tracked else "○ Не отслеживается — нажмите, чтобы следить"
+		track.text = "✓ Отслеживается на карте и в трекере" if tracked else "Показать на карте и в трекере"
 		track.focus_mode = Control.FOCUS_NONE
 		track.custom_minimum_size = Vector2(330, 20)
 		track.add_theme_font_size_override("font_size", UiFont.px(9))
 		UiStyle.small_toggle(track)
 		track.toggle_mode = true
 		track.button_pressed = tracked
-		track.tooltip_text = "Снимите отметку, чтобы задание не мешало: оно пропадёт из трекера и с карты, но останется в журнале."
+		track.tooltip_text = "Скрыть задание с карты и из трекера. Запись останется в журнале." if tracked else "Отслеживать это задание."
 		var quest_id := str(entry["id"])
 		track.pressed.connect(func() -> void:
 			quests.set_tracked(quest_id, not quests.is_tracked(quest_id))
@@ -207,19 +227,30 @@ func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
 			populate(_quests, _player))
 		detail_box.add_child(track)
 	var reward: Dictionary = quests.definitions.get(entry["id"], {}).get("reward", {})
-	var parts: Array[String] = []
+	var rewards := HFlowContainer.new()
+	rewards.add_theme_constant_override("h_separation", 12)
 	if int(reward.get("experience", 0)) > 0:
-		parts.append("%d опыта" % int(reward["experience"]))
+		_reward(rewards, "ui/hud/experience.png", "%d опыта" % int(reward["experience"]))
 	if int(reward.get("gold", 0)) > 0:
-		parts.append("%d золота" % int(reward["gold"]))
+		_reward(rewards, "ui/hud/coins.png", "%d золота" % int(reward["gold"]))
 	var items: Variant = reward.get("items", {})
 	if items is Dictionary and _player != null:
 		for item_id in items:
-			parts.append("%s ×%d" % [_player.get_item_name(str(item_id)), int(items[item_id])])
-	if not parts.is_empty():
-		detail_box.add_child(_label("Награда: " + ", ".join(parts), 10, Color(1.0, 0.85, 0.45)))
+			var icon_id := str(_player.get_item_definition(str(item_id)).get("icon", item_id))
+			_reward(rewards, "icons/%s.png" % icon_id, "%s ×%d" % [_player.get_item_name(str(item_id)), int(items[item_id])])
+	if rewards.get_child_count() > 0:
+		detail_box.add_child(UiStyle.section("Награда"))
+		detail_box.add_child(rewards)
+	else:
+		rewards.free()
 	if not str(entry["decision"]).is_empty():
 		detail_box.add_child(_wrapped("Ваше решение: " + str(entry["decision"]), Color(0.85, 0.8, 0.95), 330.0))
+
+func _reward(rewards: HFlowContainer, path: String, description: String) -> void:
+	var line := HBoxContainer.new()
+	line.add_child(UiStyle.icon(path, 16))
+	line.add_child(UiStyle.label(description, 9, UiStyle.TITLE))
+	rewards.add_child(line)
 
 static var _givers: Dictionary = {}
 
@@ -234,57 +265,56 @@ static func giver_name(quest_id: String) -> String:
 						_givers[str(id)] = str(giver.get("speaker", ""))
 	return str(_givers.get(quest_id, ""))
 
+func _intro(title: String, description: String, scene: Rect2, progress: int = 0, total: int = 0) -> void:
+	entry_list.add_child(MenuTabs.landscape(scene, 108))
+	entry_list.add_child(UiStyle.heading(title, 15))
+	if total > 0:
+		entry_list.add_child(UiStyle.label("Открыто %d из %d" % [progress, total], 9, UiStyle.TEAL))
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size.y = 5
+		bar.show_percentage = false
+		bar.max_value = total
+		bar.value = progress
+		entry_list.add_child(bar)
+	entry_list.add_child(_wrapped(description, UiStyle.MUTED))
+
 func _populate_achievements() -> void:
 	var rows: Array = achievements.call("entries") if achievements != null else []
 	var done := rows.filter(func(r: Dictionary) -> bool: return r["done"]).size()
-	entry_list.add_child(_wrapped("Достижения: %d из %d." % [done, rows.size()], UiStyle.TITLE))
-	entry_list.add_child(_wrapped("За каждое — золото. Охотьтесь на легенд ночью, ищите клады, выполняйте заказы.", Color(0.7, 0.75, 0.8)))
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(330, 248)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	detail_box.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
-	scroll.add_child(list)
+	_intro("Достижения", "За каждое достижение дают золото. Охотьтесь на легенд ночью, ищите клады, выполняйте заказы.", Rect2(764, 95, 862, 441), done, rows.size())
 	for row in rows:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 6)
-		var mark := _label("✓" if row["done"] else "•", 10, Color(0.6, 1.0, 0.6) if row["done"] else UiStyle.MUTED)
-		mark.custom_minimum_size = Vector2(10, 0)
-		line.add_child(mark)
+		line.add_child(UiStyle.icon("ui/hud/ready_to_turn_in.png" if row["done"] else "ui/hud/locked.png", 16, not row["done"]))
 		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
-		text.add_child(_label("%s  %d/%d%s" % [row["title"], row["progress"], row["goal"], ("  · %d зол." % row["gold"]) if row["gold"] > 0 else ""], 9, Color(1.0, 0.9, 0.6) if row["done"] else UiStyle.TEXT))
-		text.add_child(_label(str(row["description"]), 8, Color(0.72, 0.76, 0.82)))
+		text.add_child(_wrapped("%s  %d/%d" % [row["title"], row["progress"], row["goal"]], UiStyle.TEAL if row["done"] else UiStyle.TEXT))
+		text.add_child(_wrapped(str(row["description"]), UiStyle.MUTED))
 		line.add_child(text)
-		list.add_child(line)
+		if row["gold"] > 0:
+			line.add_child(UiStyle.icon("ui/hud/coins.png", 14))
+			line.add_child(UiStyle.label(str(row["gold"]), 9, UiStyle.TITLE))
+		detail_box.add_child(line)
 
 func _populate_lore() -> void:
 	var rows: Array = lore_book.call("entries") if lore_book != null else []
 	var total: int = int(lore_book.call("total")) if lore_book != null else 0
-	entry_list.add_child(_wrapped("Летопись: %d из %d записей." % [rows.size(), total], UiStyle.TITLE))
-	entry_list.add_child(_wrapped("Рунические камни с историей мира стоят у дорог. Светящийся камень ещё не прочитан.", Color(0.7, 0.75, 0.8)))
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(330, 248)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	detail_box.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
+	_intro("Летопись", "Рунические камни с историей мира стоят у дорог. Светящийся камень ещё не прочитан.", Rect2(128, 232, 900, 470), rows.size(), total)
 	if rows.is_empty():
-		list.add_child(_wrapped("Пока пусто.", UiStyle.MUTED, 320.0))
+		detail_box.add_child(UiStyle.heading("Записей пока нет"))
+		detail_box.add_child(_wrapped("Прочитайте надпись на руническом камне. Её текст сохранится в летописи.", UiStyle.MUTED, 320.0))
 	for row in rows:
-		list.add_child(_label("%s · %s" % [row["title"], RegionCatalog.display_name(str(row["region"]))], 9, Color(1.0, 0.9, 0.6)))
-		list.add_child(_wrapped(str(row["text"]), Color(0.82, 0.85, 0.9), 320.0))
+		detail_box.add_child(_wrapped("%s · %s" % [row["title"], RegionCatalog.display_name(str(row["region"]))], UiStyle.TITLE, 320.0))
+		detail_box.add_child(_wrapped(str(row["text"]), UiStyle.TEXT, 320.0))
 
 func _populate_factions() -> void:
-	entry_list.add_child(_wrapped("Фракции неба", UiStyle.TITLE))
-	entry_list.add_child(_wrapped("Поручения посланников поднимают репутацию, но соперники это замечают. С ранга «Друзья» открывается лавка, «Союзникам» — дар.", Color(0.7, 0.75, 0.8)))
+	_intro("Фракции неба", "Поручения посланников поднимают репутацию, но соперники это замечают. С ранга «Друзья» открывается лавка, а «Союзники» получают подарок.", Rect2(584, 132, 900, 470))
 	if factions_ref == null:
 		return
 	for faction_id in factions_ref.call("ids"):
 		var value: int = int(factions_ref.call("value", faction_id))
-		detail_box.add_child(_label("%s — %s (%d)" % [factions_ref.call("name_of", faction_id), factions_ref.call("rank", faction_id), value], 11, Color(1.0, 0.9, 0.6) if value >= 25 else (Color(1.0, 0.55, 0.5) if value < 0 else UiStyle.TEXT)))
+		detail_box.add_child(UiStyle.label("%s — %s (%d)" % [factions_ref.call("name_of", faction_id), factions_ref.call("rank", faction_id), value], 11, Color(1.0, 0.9, 0.6) if value >= 25 else (Color(1.0, 0.55, 0.5) if value < 0 else UiStyle.TEXT)))
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(330, 6)
 		bar.show_percentage = false
@@ -296,7 +326,7 @@ func _populate_factions() -> void:
 		detail_box.add_child(_wrapped("Посланник: %s" % str(info.get("speaker", "")), UiStyle.MUTED, 330.0))
 	var fates: Object = factions_ref.get("game").get("fates") if factions_ref.get("game") != null else null
 	if fates != null:
-		detail_box.add_child(_label("Судьба островов", 11, UiStyle.TITLE))
+		detail_box.add_child(UiStyle.heading("Судьба островов", 14))
 		for region_id in IslandFates.ISLANDS:
 			var fate := str(fates.call("fate", region_id))
 			detail_box.add_child(_wrapped("%s — %s" % [RegionCatalog.display_name(region_id), {"": "не решена", "restore": "кристалл восстановлен", "take": "сила забрана", "harmony": "третий путь"}.get(fate, fate)], Color(0.82, 0.85, 0.9), 330.0))
@@ -309,38 +339,22 @@ func _populate_fishing() -> void:
 		if parsed is Dictionary:
 			species = parsed.get("species", {})
 	var log: Dictionary = _player.fish_log if _player != null else {}
-	entry_list.add_child(_wrapped("Журнал рыбака: %d из %d видов." % [log.size(), species.size()], UiStyle.TITLE))
-	entry_list.add_child(_wrapped("Рыбные места — у воды, отмечены кругами на воде. Нажмите E рядом.", Color(0.7, 0.75, 0.8)))
-	detail_box.add_child(_label("Улов", 13, UiStyle.TITLE))
+	_intro("Журнал рыбака", "Ищите круги на воде. Подойдите к берегу и нажмите E, чтобы начать рыбалку.", Rect2(703, 467, 900, 470), log.size(), species.size())
+	detail_box.add_child(UiStyle.section("Улов"))
 	for fish_id in species:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(16, 16)
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var caught := log.has(fish_id)
-		if ResourceLoader.exists("res://assets/icons/%s.png" % fish_id):
-			icon.texture = WorldArt.texture("icons/%s.png" % fish_id)
-		if not caught:
-			icon.modulate = Color(0.1, 0.1, 0.12)
-		row.add_child(icon)
+		row.add_child(UiStyle.icon("icons/%s.png" % fish_id, 15, not caught))
 		var text := "???"
 		if caught and _player != null:
 			var entry: Dictionary = log[fish_id]
 			text = "%s — поймано %d, рекорд %d см" % [_player.get_item_name(str(fish_id)), int(entry.get("count", 0)), int(entry.get("best", 0))]
-		row.add_child(_label(text, 9, UiStyle.TEXT if caught else UiStyle.MUTED))
+		row.add_child(UiStyle.label(text, 9, UiStyle.TEXT if caught else UiStyle.MUTED))
 		detail_box.add_child(row)
 
 func _wrapped(value: String, color: Color, width: float = 196.0) -> Label:
-	var label := _label(value, 9, color)
+	var label := UiStyle.label(value, 9, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(width, 0)
 	return label
-
-func _label(value: String, font_size: int, color: Color) -> Label:
-	var result := Label.new()
-	result.text = value
-	result.add_theme_font_size_override("font_size", UiFont.px(font_size))
-	result.add_theme_color_override("font_color", color)
-	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return result

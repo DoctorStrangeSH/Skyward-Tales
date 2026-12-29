@@ -14,11 +14,16 @@ const SHORT := {"blade": "Меч", "offhand": "Щит", "armor": "Латы", "cl
 	"ring1": "Кол.", "ring2": "Кол.", "relic": "Рел.", "weapon": "Меч"}
 const NAMES := {"blade": "Оружие", "offhand": "Щит", "armor": "Броня", "cloak": "Плащ", "amulet": "Амулет", "earrings": "Серьги",
 	"ring1": "Кольцо", "ring2": "Кольцо", "relic": "Реликвия", "weapon": "Оружие"}
+const SILHOUETTES := {
+	"blade": "iron_sword", "offhand": "iron_shield", "armor": "steel_mail", "cloak": "travel_cloak",
+	"amulet": "mana_amulet", "earrings": "silver_earrings", "ring1": "copper_ring", "ring2": "copper_ring", "relic": "ancient_relic",
+}
 
 var slot: String = ""
 var item_id: String = ""
 var _accepting: bool = false
 var _player: PlayerCharacter
+var _silhouette: Texture2D
 ## The shield hand is taken by a two-handed weapon.
 var blocked: bool = false
 
@@ -34,18 +39,18 @@ func setup(player: PlayerCharacter, slot_id: String) -> void:
 	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var definition := player.get_item_definition(item_id) if not item_id.is_empty() else {}
 	var rarity := str(definition.get("rarity", "common"))
-	var border: Color = InventoryItemButton.RARITY_COLORS.get(rarity, Color(0.6, 0.5, 0.4)) if not item_id.is_empty() else Color(0.5, 0.42, 0.24)
+	var border: Color = InventoryItemButton.RARITY_COLORS.get(rarity, UiStyle.GOLD) if not item_id.is_empty() else UiStyle.SLOT_EDGE
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.06, 0.08, 0.14, 0.95) if state != "hover" else Color(0.14, 0.18, 0.3, 0.98)
-		box.border_color = border
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(4)
+		var box := UiStyle.inset(Color("20384c") if state == "hover" else Color("101a2d"), border, 1)
+		if not item_id.is_empty():
+			box.border_width_bottom = 2
 		add_theme_stylebox_override(state, box)
 	var icon_id := str(definition.get("icon", item_id))
 	icon = WorldArt.texture("icons/%s.png" % icon_id) if not item_id.is_empty() and ResourceLoader.exists("res://assets/icons/%s.png" % icon_id) else null
 	UiStyle.fit_icon(self, 24)
 	disabled = item_id.is_empty()
+	if disabled and SILHOUETTES.has(slot):
+		_silhouette = WorldArt.texture("icons/%s.png" % SILHOUETTES[slot])
 	tooltip_text = "%s: %s" % [NAMES.get(slot, slot), player.get_item_name(item_id) if not item_id.is_empty() else ("занята двуручным оружием" if blocked else "пусто — перетащите сюда предмет")]
 	queue_redraw()
 
@@ -63,24 +68,18 @@ func _draw() -> void:
 	if item_id.is_empty():
 		var font := UiFont.font()
 		var caption: String = "2 руки" if blocked else str(SHORT.get(slot, NAMES.get(slot, slot)))
-		draw_string(font, Vector2(0, SIZE.y / 2.0 + 3), caption, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, UiFont.px(6 if caption.length() > 4 else 7), Color(0.62, 0.68, 0.82, 0.9))
+		if _silhouette:
+			draw_texture_rect(_silhouette, Rect2(7, 2, 16, 16), false, Color("a5bebc95"))
+		draw_string(font, Vector2(0, 26), caption, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, UiFont.px(9), UiStyle.MUTED)
 		if blocked:
 			draw_line(Vector2(5, 5), SIZE - Vector2(5, 5), Color(0.6, 0.35, 0.3, 0.6), 1.0)
 	if _accepting:
-		draw_rect(Rect2(Vector2(1, 1), SIZE - Vector2(2, 2)), Color(0.5, 1.0, 0.5, 0.9), false, 2.0)
+		draw_rect(Rect2(Vector2(1, 1), SIZE - Vector2(2, 2)), UiStyle.TEAL, false, 2.0)
 
 func _get_drag_data(_at: Vector2) -> Variant:
 	if item_id.is_empty():
 		return null
-	var preview := TextureRect.new()
-	preview.texture = icon
-	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	preview.size = Vector2(32, 32)
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.position = Vector2(-16, -16)
-	var holder := Control.new()
-	holder.add_child(preview)
-	set_drag_preview(holder)
+	InventoryItemButton.show_drag_preview(self)
 	return {"kind": "slot", "slot": slot}
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:

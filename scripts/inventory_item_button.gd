@@ -34,6 +34,7 @@ var rarity_color := Color(0.6, 0.5, 0.4)
 var _player: PlayerCharacter
 var _hint: String = ""
 var _drop_hot: bool = false
+var _count: int = 0
 const QUEST_COLOR := Color(1.0, 0.82, 0.25)
 
 func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, fallback_descriptions: Dictionary, rarity_names: Dictionary, consumable_ids: Array) -> void:
@@ -56,7 +57,7 @@ func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, 
 	quest_item = player.is_quest_item(item_id)
 	var action_hint: String = "Предмет задания: хранится всегда, не продаётся." if quest_item else "Клик или перетащите в слот героя — надеть" if can_equip else ("Клик — использовать" if can_consume else "Материал: для ремесла или продажи.")
 	summary = "%s ×%d — %s%s%s" % [item_name, count, description, rarity_label, " [НАДЕТО]" if equipped else ""]
-	text = str(count) if count > 1 else ""
+	_count = count
 	tooltip_text = (description + "\n" if not description.is_empty() else "") + action_hint
 	_hint = "ЛКМ — надеть · перетащите на слот героя" if can_equip else ("ЛКМ — использовать · перетащите — переложить" if can_consume else "Перетащите, чтобы переложить")
 	if not quest_item:
@@ -64,11 +65,6 @@ func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, 
 	rarity_color = RARITY_COLORS.get(rarity, Color(0.6, 0.5, 0.4)) if not rarity.is_empty() else Color(0.55, 0.45, 0.35)
 	if quest_item:
 		rarity_color = QUEST_COLOR
-	add_theme_font_size_override("font_size", UiFont.px(8))
-	add_theme_color_override("font_color", Color.WHITE)
-	add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	add_theme_constant_override("outline_size", 3)
-	alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	expand_icon = false
@@ -80,16 +76,11 @@ func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, 
 
 func _apply_style() -> void:
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.07, 0.09, 0.16, 0.95) if state != "hover" else Color(0.15, 0.19, 0.32, 0.98)
-		box.border_color = rarity_color if state != "hover" else rarity_color.lightened(0.3)
+		var tint := Color("162338").lerp(rarity_color, 0.05)
+		var box := UiStyle.inset(tint if state != "hover" else tint.lightened(0.15), rarity_color, 2)
 		box.set_border_width_all(2 if state == "hover" or quest_item else 1)
 		if quest_item:
 			box.bg_color = box.bg_color.lerp(Color(0.35, 0.27, 0.06), 0.45)
-		box.set_corner_radius_all(3)
-		box.content_margin_right = 3
-		box.content_margin_bottom = 1
-		box.content_margin_top = 18
 		add_theme_stylebox_override(state, box)
 
 func _ready() -> void:
@@ -104,6 +95,12 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 	return ItemTooltip.make(_player, item_id, _hint)
 
 func _draw() -> void:
+	# Stack labels overlay the bottom corner. The Button's own text layout
+	# would push icons down and change the row height of stacked items.
+	if _count > 1:
+		var amount := str(_count)
+		var width := UiFont.font().get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.px(9)).x
+		UiStyle.draw_key(self, size - Vector2(width + 3, 3), amount, Color.WHITE)
 	if _drop_hot:
 		draw_rect(Rect2(Vector2(0, 0), Vector2(3, size.y)), Color(1.0, 0.85, 0.4))
 	if quest_item:
@@ -139,16 +136,21 @@ func _on_item_hovered() -> void:
 # --- Drag and drop -------------------------------------------------------------
 
 func _get_drag_data(_at: Vector2) -> Variant:
+	show_drag_preview(self)
+	return {"kind": "item", "item_id": item_id, "slot": slot}
+
+static func show_drag_preview(button: Button) -> void:
+	if not button.is_inside_tree() or not button.get_viewport().gui_is_dragging():
+		return
 	var preview := TextureRect.new()
-	preview.texture = icon
+	preview.texture = button.icon
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.size = Vector2(32, 32)
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.position = Vector2(-16, -16)
 	var holder := Control.new()
 	holder.add_child(preview)
-	set_drag_preview(holder)
-	return {"kind": "item", "item_id": item_id, "slot": slot}
+	button.set_drag_preview(holder)
 
 ## A worn item dragged back onto the bag comes off; a bag item dropped here
 ## is moved in front of this one.

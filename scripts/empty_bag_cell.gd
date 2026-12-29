@@ -9,8 +9,9 @@ func _init() -> void:
 
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, InventoryItemButton.CELL)
-	draw_rect(rect, Color(0.07, 0.05, 0.045, 0.75))
-	draw_rect(rect, Color(0.3, 0.22, 0.16, 0.8), false, 1.0)
+	draw_rect(rect, Color("131d30"))
+	draw_rect(rect, Color("29364a"), false, 1.0)
+	draw_rect(Rect2(1, 1, rect.size.x - 2, 2), Color("0d1523"))
 
 func _bag() -> BagDropArea:
 	var node := get_parent()

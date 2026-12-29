@@ -32,7 +32,7 @@ func _build_skills() -> void:
 	add_theme_constant_override("separation", 4)
 	# The bar strip.
 	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiStyle.inset(Color(0.1, 0.07, 0.06, 0.85)))
+	strip.add_theme_stylebox_override("panel", UiStyle.inset(Color("122133"), Color("38515f"), 5))
 	add_child(strip)
 	var strip_row := HBoxContainer.new()
 	strip_row.add_theme_constant_override("separation", 6)
@@ -64,12 +64,12 @@ func _build_skills() -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(row)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(360, 0)
+	left.custom_minimum_size = Vector2(365, 0)
 	left.add_theme_constant_override("separation", 2)
 	row.add_child(left)
 	left.add_child(UiStyle.section("Активные навыки"))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(360, 196)
+	scroll.custom_minimum_size = Vector2(365, 190)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(scroll)
@@ -87,9 +87,17 @@ func _build_skills() -> void:
 	right.add_theme_constant_override("separation", 2)
 	row.add_child(right)
 	right.add_child(UiStyle.section("Пассивные — у наставников" if _player.skills_need_learning else "Пассивные — с уровнем"))
+	var passive_scroll := ScrollContainer.new()
+	passive_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	passive_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(passive_scroll)
+	var passive_list := VBoxContainer.new()
+	passive_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	passive_list.add_theme_constant_override("separation", 2)
+	passive_scroll.add_child(passive_list)
 	var passives := CombatSkills.passives()
 	for passive_id in passives:
-		right.add_child(_passive_row(str(passive_id), passives[passive_id]))
+		passive_list.add_child(_passive_row(str(passive_id), passives[passive_id]))
 
 func _name(skill_id: String) -> String:
 	return str(CombatSkills.actives().get(skill_id, {}).get("name", skill_id))
@@ -116,7 +124,7 @@ func _passive_row(passive_id: String, data: Dictionary) -> Control:
 	var active := _player.has_passive(passive_id)
 	var known := _player.knows(passive_id)
 	var row := PanelContainer.new()
-	row.add_theme_stylebox_override("panel", UiStyle.inset(Color(0.2, 0.3, 0.2, 0.35) if active else Color(0.08, 0.06, 0.05, 0.6)))
+	row.add_theme_stylebox_override("panel", UiStyle.inset(Color("162f3a") if active else UiStyle.SLOT_BG, Color("426e76") if active else Color("374052")))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 4)
 	row.add_child(line)
@@ -125,8 +133,15 @@ func _passive_row(passive_id: String, data: Dictionary) -> Control:
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
-	var state := "✓" if active else ("ур. %d" % int(data.get("level", 1)) if known else "учит: %s · ур. %d" % [Trainers.teacher_of(passive_id), int(data.get("level", 1))])
-	text.add_child(UiStyle.label("%s  %s" % [str(data.get("name", passive_id)), state], 8, Color(0.7, 1.0, 0.7) if active else UiStyle.MUTED))
+	var state := "✓" if active else "ур. %d" % int(data.get("level", 1))
+	if not known and not active:
+		var teacher := Trainers.teacher_of(passive_id)
+		state = "учит: %s · %s" % [teacher.get_slice(",", 0), state]
+		row.mouse_entered.connect(func() -> void:
+			_set_detail("%s — %s  ·  Учит: %s" % [data.get("name", passive_id), data.get("description", ""), teacher]))
+	var title := UiStyle.label("%s  %s" % [str(data.get("name", passive_id)), state], 8, UiStyle.TEAL if active else UiStyle.MUTED)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(title)
 	var description := UiStyle.label(str(data.get("description", "")), 7, Color(0.75, 0.78, 0.85))
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size = Vector2(170, 0)
