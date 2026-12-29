@@ -14,7 +14,9 @@ func _run() -> void:
 	await process_frame
 	if fall.stream == null or fall.stream_width < 48.0:
 		return _fail("the editable scene starts with a broad visible stream")
-	for field in ["stream_width", "drop_length", "flow_speed", "water_tint", "cloud_fade", "show_lip", "animate_in_editor"]:
+	if fall.inlet != null:
+		return _fail("springs in the cliff do not need a lake")
+	for field in ["stream_width", "drop_length", "inlet_length", "flow_speed", "water_tint", "cloud_fade", "show_lip", "animate_in_editor"]:
 		var exposed := false
 		for property in fall.get_property_list():
 			if property.name == field and int(property.usage) & PROPERTY_USAGE_EDITOR:
@@ -54,5 +56,19 @@ func _run() -> void:
 	var source := authored.get_node("EastLakeSource") as IslandWaterfall
 	if source == null or source.position != Vector2(1556, 1274) or source.stream_width != 64.0 or source.drop_length != 160.0:
 		return _fail("the game and editor use the same authored source")
+	if source.inlet == null or source.inlet.position.y + source.position.y >= 1100.0 or source.inlet.get_rect().end.y != 0.0:
+		return _fail("the shallows join the lake to the mouth")
+	source.stream_width = 92
+	await process_frame
+	await process_frame
+	if source.inlet.get_rect().get_center().x != 0.0 or source.inlet_material.get_shader_parameter("stream_width") != 92.0:
+		return _fail("the ford follows edits to the width of the waterfall")
+	if not is_equal_approx(float(source.inlet_material.get_shader_parameter("clock")), source.clock):
+		return _fail("the current and the drop run on a single clock")
+	source.inlet_length = 0.0
+	await process_frame
+	await process_frame
+	if source.inlet.visible:
+		return _fail("disabling a lake feed restores a spring")
 	print("WATERFALL SCENE OK")
 	quit(0)

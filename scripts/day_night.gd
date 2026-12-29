@@ -30,6 +30,9 @@ var canvas: CanvasModulate
 var fireflies: CPUParticles2D
 var _was_night: bool = false
 var _region: String = ""
+## The opening takes place at night. Only change the light, never the
+## simulation clock used by villagers, crops, enemies and save files.
+var story_night := 0.0
 
 func _ready() -> void:
 	canvas = CanvasModulate.new()
@@ -49,9 +52,9 @@ func _process(delta: float) -> void:
 		_region = game.current_region
 		_rebuild_fireflies()
 	var applies := cycles_here()
-	canvas.color = tint() if applies else Color.WHITE
+	canvas.color = tint().lerp(Color("697ec2"), story_night) if applies else Color.WHITE
 	if fireflies != null:
-		fireflies.emitting = applies and is_night()
+		fireflies.emitting = applies and (is_night() or story_night > 0.5)
 	var night := applies and is_night()
 	# Village lamps light up from dusk to dawn.
 	var glow := 0.0
@@ -59,6 +62,8 @@ func _process(delta: float) -> void:
 		glow = clampf(1.0 - canvas.color.g, 0.0, 0.6) * 1.8
 	for light in game.get_tree().get_nodes_in_group("night_lights"):
 		(light as PointLight2D).energy = glow
+	for halo in game.get_tree().get_nodes_in_group("window_glow"):
+		(halo as Sprite2D).modulate.a = 0.12 + glow * 0.48
 	if night != _was_night:
 		_was_night = night
 		if night:

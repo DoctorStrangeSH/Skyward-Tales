@@ -27,10 +27,15 @@ void fragment() {
 	vec4 water = mix(a, b, abs(phase * 2.0 - 1.0));
 	float l = dot(water.rgb, vec3(0.299, 0.587, 0.114));
 	water.rgb = mix(vec3(l), water.rgb, 0.78) * water_tint.rgb;
-	float lip = (1.0 - smoothstep(0.0, 0.025, UV.y)) * 0.30;
-	water.rgb = mix(water.rgb, vec3(0.80, 0.88, 0.90), lip);
 	float px = UV.x * stream_width;
-	float edge = smoothstep(0.0, 1.0, px) * (1.0 - smoothstep(stream_width - 1.0, stream_width, px));
+	float crest = sin(px * 0.44 + TAU * clock * 0.25);
+	float lip = 1.0 - smoothstep(1.0, 7.0 + 2.0 * crest, UV.y * drop_length);
+	water.rgb = mix(water.rgb, vec3(0.77, 0.91, 0.93), lip * 0.66);
+	// Break up both edges near the bottom of the sheet as the spray thins.
+	float rim = min(px, stream_width - px);
+	float spray = sin(phase * TAU + step(0.5, UV.x) * 2.4) * 0.5 + 0.5;
+	float erosion = min(stream_width * 0.12, 3.6) * UV.y * spray;
+	float edge = smoothstep(erosion, erosion + 1.5, rim);
 	float fade = cloud_fade > 0.0 ? 1.0 - smoothstep(1.0 - cloud_fade, 1.0, UV.y) : 1.0;
 	COLOR = vec4(water.rgb, water.a * water_tint.a * edge * fade);
 }

@@ -7,5 +7,6 @@
 [node name="EastLakeSource" parent="." instance=ExtResource("1_water")]
 position = Vector2(1556, 1274)
 stream_width = 64.0
+inlet_length = 208.0
 drop_length = 160.0
 flow_speed = 1.0

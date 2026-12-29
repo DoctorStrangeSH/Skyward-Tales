@@ -36,11 +36,16 @@ func setup(map_size: Vector2, region_id: String, gaps: Array = [], outlets: Arra
 		var x := -40.0 + i * (TILE - 12.0)
 		var tile := _sprite("cliff_high.png" if rng.randf() < 0.75 else "cliff_low.png", Vector2(x, map_size.y - LIP))
 		tile.flip_h = rng.randf() < 0.5
+		# Vary the hanging length, keeping the sod against the playable edge.
+		tile.scale.y *= rng.randf_range(0.85, 1.37)
+		tile.position.y = map_size.y - 2.0 * LIP * tile.scale.y - rng.randf_range(0.0, 5.0)
 	# Greenery over the edge.
 	var x := rng.randf_range(10.0, 60.0)
 	while x < map_size.x - 30.0:
 		var file: String = ["ivy_a.png", "ivy_b.png", "moss.png", "ivy_a.png"][rng.randi() % 4]
-		_sprite(file, Vector2(x, map_size.y - 8.0 + rng.randf_range(0.0, 6.0)), 1).flip_h = rng.randf() < 0.5
+		var ivy := _sprite(file, Vector2(x, map_size.y - 12.0 + rng.randf_range(0.0, 7.0)), 1)
+		ivy.flip_h = rng.randf() < 0.5
+		ivy.scale *= rng.randf_range(0.75, 1.25)
 		x += rng.randf_range(70.0, 170.0)
 	# The authored scene is the source of truth when present, never an extra layer.
 	if outlet_scene != null:

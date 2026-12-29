@@ -58,11 +58,10 @@ func configure_chibi(id: String, fps: float = 10.0, visual_scale: float = 1.0) -
 	_walk_fps = fps
 	var start := "walk" if chibi_anims.has("walk") else "idle"
 	# HD characters (tools/art/hero_hd.py): bigger cells shown smaller, smooth.
-	# The old pixel chibis stand next to the HD heroine: a little bigger and
-	# smoothed, so they do not look like dolls beside her.
+	# Keep the tiny faces of the low-resolution villagers pixel sharp.
 	var hd := entry.has("scale")
 	configure(_chibi_path(start), int(chibi_anims[start]), 8, visual_scale * float(entry.get("scale", OLD_CHIBI_SCALE)), fps)
-	if hd or OLD_CHIBI_SCALE != 1.0:
+	if hd:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var cell: Array = entry.get("cell", [64, 64])
 	offset = Vector2(0.0, float(cell[1]) * 0.5 - float(entry.get("feet", cell[1])))

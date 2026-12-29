@@ -6,6 +6,13 @@ uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 // Recolours a creature (turns of the colour wheel, 0 = as drawn) — e.g.
 // Lira's pink living potions from the green slime (stage 20).
 uniform float hue_shift = 0.0;
+varying vec4 tint;
+
+void vertex() {
+	// Fragment COLOR already includes the texture. Keep only the vertex tint
+	// so applying it after the hue shift never squares the art or its alpha.
+	tint = COLOR;
+}
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -29,7 +36,7 @@ void fragment() {
 		hsv.x = fract(hsv.x + hue_shift);
 		tex.rgb = hsv2rgb(hsv);
 	}
-	tex *= COLOR;
+	tex *= tint;
 	tex.rgb = mix(tex.rgb, flash_color.rgb, flash);
 	COLOR = tex;
 }

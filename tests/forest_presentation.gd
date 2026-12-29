@@ -26,6 +26,22 @@ func _run() -> void:
 	for child in game.get_children():
 		if child is RegionGate and child.kind.begins_with("bridge") and not child.apron_bridge:
 			return _fail("a small gate bridge duplicates the apron bridge")
+	var deck := game.world.get_node("SouthDeck") as Sprite2D
+	var apron := game.world.get_node("Apron_bottom") as Sprite2D
+	if deck.texture != apron.texture or deck.z_index <= game.world.get_node("CliffRim").z_index:
+		return _fail("the southern apron deck must remain visible over the hanging rock")
+	game.day_night.paused = true
+	game.grade.set_process(true) # Also exercise the shader when disabled in user settings.
+	var grade := game.grade.rect.material as ShaderMaterial
+	for phase in [0.5, 0.0]:
+		game.day_night.time = phase
+		await process_frame
+		await process_frame
+		if not is_equal_approx(float(grade.get_shader_parameter("sun")), 1.0 if phase == 0.5 else 0.0):
+			return _fail("daylight shafts must follow the surface clock")
+	game.grade.apply()
+	game.day_night.time = 0.5
+	game.day_night.paused = false
 	var sky := game.world.get_node("SkyParallax") as SkyParallax
 	if sky.bridge_corridors.size() != 3:
 		return _fail("three outer bridge mouths, no corridors for dungeon entrances")

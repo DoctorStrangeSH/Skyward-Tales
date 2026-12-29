@@ -83,10 +83,17 @@ func _build() -> void:
 		# "decor_*" props come from the purchased pack (tools/art/chibi.py).
 		var file: String = PROP_TEXTURES.get(kind, kind + ".png" if kind.begins_with("decor_") or kind.begins_with("village_") else "")
 		if not file.is_empty():
-			_add_sprite(file, _vec(prop.get("position")))
+			var base := _vec(prop.get("position"))
+			_add_sprite(file, base)
+			if region_id == "greenreach":
+				_add_doorstep(kind, base)
+			for offset in WINDOWS.get(kind, []):
+				_add_halo(base + offset)
 			if kind in LIGHT_PROPS:
-				_add_glow(_vec(prop.get("position")) + Vector2(0, -float(LIGHT_PROPS[kind])), kind == "crypt_torch")
+				_add_glow(base + Vector2(0, -float(LIGHT_PROPS[kind])), kind == "crypt_torch")
 	_add_decor_bushes(style)
+	if region_id == "greenreach":
+		_dress_greenreach()
 	_add_ambient()
 	_create_world_collisions()
 	_bake_navigation()
@@ -98,6 +105,76 @@ func _add_decor_bushes(style: String) -> void:
 	var kinds := _variants(style + "_bush_", 2)
 	for index in range(spots.size()):
 		_add_sprite("%s_bush_%d.png" % [style, index % kinds], _vec(spots[index]), 3.0)
+
+## Small landmarks from the owner's market and harbour sets. Keep these out
+## of the collision and navigation layers, like the existing painted bushes.
+const GREENREACH_DECOR := {
+	"oak_barrels": [Vector2(233, 567), Vector2(843, 711)],
+	"canvas_sacks": [Vector2(223, 578), Vector2(687, 913)],
+	"jar_crate": [Vector2(840, 722)],
+	"woven_rug": [Vector2(809, 730)],
+	"pennant_garland": [Vector2(327, 509), Vector2(431, 509)],
+	"flower_box": [Vector2(319, 534), Vector2(440, 534), Vector2(496, 471)],
+	"sunflowers": [Vector2(138, 529), Vector2(269, 532), Vector2(394, 929), Vector2(699, 948)],
+	"blue_rock_flowers": [Vector2(117, 676), Vector2(291, 776), Vector2(714, 542), Vector2(1377, 304), Vector2(1450, 1054)],
+	"lupines": [Vector2(159, 675), Vector2(452, 586), Vector2(629, 477), Vector2(895, 607), Vector2(659, 944)],
+	"mossy_log": [Vector2(85, 461), Vector2(432, 306), Vector2(946, 401), Vector2(1299, 764), Vector2(1038, 1184)],
+	"flat_stones": [Vector2(186, 592), Vector2(382, 577), Vector2(552, 547), Vector2(444, 720), Vector2(610, 742), Vector2(804, 668)],
+	"stepping_stones": [Vector2(188, 603), Vector2(396, 588), Vector2(563, 561), Vector2(451, 732), Vector2(608, 755), Vector2(794, 683)],
+}
+
+func _add_doorstep(kind: String, foot: Vector2) -> void:
+	# Trampled soil under the stalls, doorsteps and forge. Blend into the
+	# grass beneath the contact shadows, so the houses feel rooted.
+	var house := kind.begins_with("village_house") or kind == "village_hall"
+	if not house and kind not in ["decor_wagon", "decor_stall_blue", "decor_stall_orange", "decor_forge", "village_well"]:
+		return
+	var plot := _add_sprite("greenreach/clearing_soil_01.png", foot + Vector2(0, 18))
+	if plot != null:
+		plot.scale = Vector2(0.94 if house else 0.72, 0.44)
+		plot.z_index = -99
+		plot.modulate = Color(0.8, 0.84, 0.93, 0.72)
+	plot = _add_sprite("greenreach/clearing_soil_02.png", foot + Vector2(-4, 25))
+	if plot != null:
+		plot.scale = Vector2(0.43, 0.27)
+		plot.z_index = -99
+		plot.modulate = Color(0.9, 0.92, 0.97, 0.58)
+
+func _dress_greenreach() -> void:
+	# Cottage garden and lanterns at the top of the southern bridge.
+	for at in [Vector2(308, 531), Vector2(457, 531)]:
+		_add_sprite("village_lamp.png", at)
+		_add_halo(at + Vector2(4, -26))
+	_add_glow(Vector2(190, 545), false)
+	for at in [Vector2(163, 1278), Vector2(270, 1278)]:
+		_add_sprite("village_lamp.png", at)
+		_add_halo(at + Vector2(4, -26))
+		_add_glow(at + Vector2(4, -26), false)
+		_add_sprite("village_flowers_a.png", at + Vector2(-4, 3), 2.0)
+	for at in [Vector2(175, 518), Vector2(214, 519), Vector2(316, 548), Vector2(440, 547), Vector2(148, 691), Vector2(476, 599), Vector2(655, 600), Vector2(879, 607)]:
+		_add_sprite("village_flowers_b.png", at, 2.0)
+	for id in GREENREACH_DECOR:
+		for at in GREENREACH_DECOR[id]:
+			var sway := 2.5 if id in ["sunflowers", "lupines"] else 0.0
+			var sprite := _add_sprite("greenreach/%s.png" % id, at, sway)
+			if sprite == null:
+				continue
+			if id == "woven_rug" or id.ends_with("stones"):
+				sprite.z_index = -98
+				sprite.modulate = Color(0.85, 0.84, 0.85, 0.84)
+			elif id == "pennant_garland":
+				sprite.z_index = 1
+	# Small groups beside the trunks, leaving paths and the waterline clear.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 94103
+	for anchor in terrain["trees"]:
+		if rng.randf() > 0.35:
+			continue
+		var spot := _vec(anchor) + Vector2(14 if rng.randf() < 0.5 else -14, 14)
+		var variety := ["wild_fern", "cream_mushrooms", "daisy_tuft"][rng.randi() % 3] as String
+		_add_sprite("greenreach/%s.png" % variety, spot, 1.0, rng.randf_range(0.7, 1.0))
+		var grass := "grassy_lip_a" if rng.randf() > 0.5 else "grassy_lip_b"
+		_add_sprite("greenreach/%s.png" % grass, spot + Vector2(6, 2), 1.5)
 
 ## How many numbered variants exist (HD art may bring more than the old 2–3).
 func _variants(prefix: String, fallback: int) -> int:
@@ -296,6 +373,11 @@ func _add_apron() -> void:
 		if hd:
 			sprite.scale = Vector2.ONE / HD_K
 		add_child(sprite)
+		if region_id == "greenreach" and side == "bottom" and hd:
+			# The painting ends the deck 18 px before the sky ends. Let it
+			# continue all the way to the new lower limit of the camera.
+			sprite.scale.y *= float(APRON) / (APRON - 18.0)
+			_southern_landing(sprite, size)
 	var sky := SkyParallax.new()
 	sky.name = "SkyParallax"
 	add_child(sky)
@@ -345,6 +427,37 @@ func _add_apron() -> void:
 	shadows.set_script(preload("res://scripts/cloud_shadows.gd"))
 	shadows.set("area", Rect2(Vector2.ZERO, size))
 	add_child(shadows)
+
+func _southern_landing(apron: Sprite2D, size: Vector2) -> void:
+	# Hide the join between side strips and the southern sky in the clouds.
+	for x in [-94.0, size.x + 94.0]:
+		var cloud := Sprite2D.new()
+		cloud.texture = load(HD_DIR + "sky/cloud_bank.png")
+		cloud.scale = Vector2.ONE * 0.74
+		cloud.position = Vector2(x, size.y)
+		cloud.z_index = -106
+		cloud.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(cloud)
+	for gate in RegionCatalog.get_region(region_id).get("gates", []):
+		var at := _vec(gate.get("position"))
+		if at.y < size.y - 80.0:
+			continue
+		# The apron owns this bridge. Raise just its planks above CliffRim
+		# so the painted rock face cannot block the way down to the deck.
+		var deck := Sprite2D.new()
+		deck.name = "SouthDeck"
+		deck.texture = apron.texture
+		deck.scale = apron.scale
+		deck.centered = false
+		deck.position = Vector2(at.x - 46.0, size.y)
+		deck.region_enabled = true
+		deck.region_rect = Rect2((deck.position.x + APRON) * HD_K, 0, 134.0 * HD_K, (APRON - 18.0) * HD_K)
+		deck.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		deck.z_index = -97
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://assets/shaders/bridge_deck.gdshader")
+		deck.material = material
+		add_child(deck)
 
 ## Distant landmarks sit above the baked sky, below moving clouds and cliffs.
 func _add_sky_landmarks() -> void:
@@ -406,17 +519,17 @@ static func sway_material(strength: float) -> ShaderMaterial:
 		_sway_materials[strength] = material
 	return _sway_materials[strength]
 
-func _add_sprite(file: String, base: Vector2, sway: float = 0.0) -> void:
+func _add_sprite(file: String, base: Vector2, sway: float = 0.0, factor: float = 1.0) -> Sprite2D:
 	var hd := ResourceLoader.exists(HD_DIR + file)
 	var texture: Texture2D = (load(HD_DIR + file) as Texture2D) if hd else _texture(file)
 	if texture == null:
-		return
+		return null
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if hd else CanvasItem.TEXTURE_FILTER_NEAREST
 	if hd:
-		sprite.scale = Vector2.ONE / HD_K
+		sprite.scale = Vector2.ONE * (factor / HD_K)
 	var key := ("world_hd/" if hd else "world/") + file
 	var origin: Variant = art_manifest.get(key, {}).get("origin", [texture.get_width() / 2, texture.get_height()])
 	sprite.offset = -Vector2(float(origin[0]), float(origin[1]))
@@ -433,6 +546,35 @@ func _add_sprite(file: String, base: Vector2, sway: float = 0.0) -> void:
 			shadows.add_object(base, size, file.contains("_tree_"))
 			if hd and not RegionCatalog.is_underground(RegionCatalog.style(region_id)):
 				shadows.add_cast(texture, base, sprite.scale.x, -sprite.offset)
+	return sprite
+
+## Small additive pools of candlelight. The painted windows stay visible at
+## night without adding another PointLight2D pass for every one of them.
+const WINDOWS := {
+	"village_hall": [Vector2(-37, -31), Vector2(8, -64), Vector2(4, -30)],
+	"village_house_small": [Vector2(-11, -22), Vector2(19, -20)],
+	"village_house_large": [Vector2(-25, -27), Vector2(5, -59), Vector2(28, -26)],
+	"village_house_slate": [Vector2(-15, -31), Vector2(21, -28)],
+	"village_lamp": [Vector2(4, -26)],
+	"decor_stall_blue": [Vector2(-14, -33), Vector2(23, -33)],
+	"decor_wagon": [Vector2(-15, -31), Vector2(22, -31)],
+}
+static var _halo_material: CanvasItemMaterial
+
+func _add_halo(at: Vector2) -> void:
+	if _halo_material == null:
+		_halo_material = CanvasItemMaterial.new()
+		_halo_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_halo_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	var halo := Sprite2D.new()
+	halo.texture = GroundShadows.blob()
+	halo.material = _halo_material
+	halo.position = at
+	halo.scale = Vector2(0.35, 0.35)
+	halo.modulate = Color(1.0, 0.57, 0.16, 0.18)
+	halo.z_index = 1
+	halo.add_to_group("window_glow")
+	add_child(halo)
 
 ## Lamps and torches cast warm light (seen at night and underground).
 const LIGHT_PROPS := {"village_lamp": 26, "crypt_torch": 18, "decor_harbor_mooring_beacon": 24}

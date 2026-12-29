@@ -26,8 +26,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	var shade := GroundShadows.blob()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6))
 	for shadow in shadows:
 		for blob in shadow["blobs"]:
 			var at: Vector2 = shadow["pos"] + blob[0]
-			draw_circle(Vector2(at.x, at.y / 0.6), float(blob[1]), Color(0.05, 0.1, 0.2, 0.07))
+			var radius := float(blob[1]) * 1.65
+			var center := Vector2(at.x, at.y / 0.6)
+			draw_texture_rect(shade, Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(0.07, 0.12, 0.29, 0.09))
