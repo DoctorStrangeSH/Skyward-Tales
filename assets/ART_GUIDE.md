@@ -4,8 +4,8 @@
 
 The owner's floating forest-island reference is the fixed master: detailed
 three-quarter top-down fantasy pixel art, rich foliage, mossy grey/violet
-stone, restrained daylight and warm windows. The look is slightly more
-subdued than the reference, with dark graphite/plum UI and aged gold.
+stone, sunlit grass, cool shadows and warm windows. Dark plum panels and
+aged gold frames keep the HUD legible above bright foliage.
 Do not generate alternative styles or several options unless requested.
 
 Current direction: [ART_DIRECTION](../docs/ART_DIRECTION.md).
@@ -23,7 +23,7 @@ The first island is rebuilt with:
 Pinned dependencies: Pillow 11.3.0, numpy 2.2.6, scipy 1.15.3.
 This rebuild uses the tracked approved archive, existing cloud art and region
 geometry. It needs no untracked assets/incoming pack. It writes the Greenreach
-ground, clean southern sky, minimap, four oak variants, bank stones and an input/output checksum manifest. Decorative trees form a lakeside clearing; pond banks have stones, ferns and restrained ripples.
+ground, southern sky, minimap, oak and birch variants, bank stones and an input/output checksum manifest.
 
 The broader legacy HD generator still requires its original local incoming
 pack. Do not confuse that older requirement with the self-contained first-island
@@ -41,6 +41,7 @@ The following scripts copy the original PNGs from the owner's tracked
 ZIP files. Run them from the repository root to reproduce the new
 village decorations and HUD icons. Then import the project in Godot.
 
+    sh tools/art/extract_skies.sh
     sh tools/art/extract_greenreach.sh
     sh tools/art/extract_hud.sh
     godot --headless --import
@@ -53,6 +54,11 @@ in `assets/fonts/`. Include those licenses with redistributed builds.
 - Base viewport 640×360. HD world textures use two texture pixels per world
   pixel and are displayed at half scale. Preserve source detail and anchors.
 - World scenery and actors are y-sorted. Ground is at z -100.
+- Greenreach roads use widths in world pixels. Tree variants 0–3 use the
+  day set. Variant 4 uses the flowering canopy from Haven. Outdoor zoom
+  is 0.90. Building scale also applies to the minimap and window lights.
+- Six local villager illustrations use a small breathing and walking cycle.
+  Combat companions keep their original eight-direction sprite sheets.
 - Final screen grading samples with Nearest and stays on CanvasLayer 1;
   HUD is on layer 2, preserving text and status-bar readability.
 - Greenreach's southern sky has no baked waterfalls. CliffRim owns cliffs;

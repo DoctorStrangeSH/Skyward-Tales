@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Capture the actual game at fixed midday, not a reconstructed mockup.
+## Capture the playable island at noon and the lamplit square at dusk.
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -26,16 +26,22 @@ func _run() -> void:
 		game.story.skip()
 	game.player.set_physics_process(false)
 	game.hud.set_letterbox(false)
+	game.quests.start_quest("main_prologue")
+	game.hud.toasts.clear()
 	_hide_title(game)
 	for entry in [
-		["greenreach_village", Vector2(300, 620)],
+		["greenreach_village", GameSaveState.DEFAULT_PLAYER_POSITION],
+		["greenreach_market", Vector2(648, 610)],
 		["greenreach_grove", Vector2(1040, 300)],
-		["greenreach_waterfall", Vector2(1240, 1230)]
+		["greenreach_waterfall", Vector2(1240, 1230)],
+		["greenreach_dusk", Vector2(548, 596)]
 	]:
+		if entry[0] == "greenreach_dusk":
+			game.day_night.time = 0.79
 		game.player.global_position = entry[1]
 		var camera := game.hero_camera()
 		camera.reset_smoothing()
-		for frame in 45:
+		for frame in 12:
 			await process_frame
 		_hide_title(game)
 		await RenderingServer.frame_post_draw
