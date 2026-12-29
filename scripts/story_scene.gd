@@ -33,6 +33,7 @@ var _index: int = -1
 var _on_finished: Callable
 ## The answers of the line on screen ([] when it is a plain line).
 var _choices: Array = []
+var _illustration: TextureRect
 
 func _init(owner_game: SkywardGame) -> void:
 	game = owner_game
@@ -79,6 +80,8 @@ func play(id: String, on_finished: Callable = Callable()) -> bool:
 	active = true
 	game.player.scene_hold = true
 	game.player.set_physics_process(false)
+	if scene.has("night_panorama"):
+		_show_panorama(str(scene["night_panorama"]))
 	if scene.has("title"):
 		game.hud.show_title_card(str(scene["title"]))
 	if bool(scene.get("cinematic", false)):
@@ -144,7 +147,38 @@ func skip() -> void:
 	while active:
 		advance()
 
+## Below the letterbox and text, above the map. A camera move dissolves
+## the establishing shot into the matching moonlit in-engine scene.
+func _show_panorama(path: String) -> void:
+	var sky := TextureRect.new()
+	sky.texture = WorldArt.texture(path)
+	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.stretch_mode = TextureRect.STRETCH_SCALE
+	sky.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.position = Vector2(0, GameHud.LETTERBOX)
+	sky.size = Vector2(640, 360 - GameHud.LETTERBOX * 2)
+	var layer := game.hud.dialogue_panel.get_parent()
+	layer.add_child(sky)
+	layer.move_child(sky, 0)
+	_illustration = sky
+	game.day_night.story_night = 1.0
+
+func _reveal_world() -> void:
+	if not is_instance_valid(_illustration):
+		return
+	var dissolve := _illustration.create_tween()
+	dissolve.tween_property(_illustration, "modulate:a", 0.0, 0.35)
+	dissolve.tween_callback(_illustration.queue_free)
+	_illustration = null
+
 func _finish() -> void:
+	if is_instance_valid(_illustration):
+		_illustration.queue_free()
+		_illustration = null
+	if game.day_night.story_night > 0.0:
+		var dawn := game.day_night.create_tween().set_trans(Tween.TRANS_SINE)
+		dawn.tween_property(game.day_night, "story_night", 0.0, 1.6)
 	_choices = []
 	active = false
 	scene_id = ""
@@ -156,7 +190,7 @@ func _finish() -> void:
 	_restore_camera(0.6)
 	if game.hud.letterbox_on():
 		game.hud.set_letterbox(false)
-	if game.hud.fade_rect != null and is_instance_valid(game.hud.fade_rect) and game.hud.fade_rect.modulate.a > 0.0:
+	if game.hud.world_faded():
 		game.hud.fade_world(0.0, 0.5)
 	var callback := _on_finished
 	_on_finished = Callable()
@@ -196,6 +230,7 @@ func _run_effect(step: Dictionary) -> void:
 		"title":
 			game.hud.show_title_card(StoryText.format(str(step.get("text", ""))), 4.0)
 		"camera":
+			_reveal_world()
 			# No "to": the camera stays on the hero and only zooms.
 			var offset := game.cinema_offset
 			if step.get("to", null) is Array:

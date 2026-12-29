@@ -57,6 +57,26 @@ func _run() -> void:
 	if not _verify(hud.toasts.visible_texts().is_empty(), "toasts expire: " + str(hud.toasts.visible_texts())):
 		return
 
+	# Long localized text stays in the space between the two HUD corners.
+	hud.show_message("Получено новое задание. Вернитесь в Зелёные Пределы и поговорите со старейшиной Элианом.", 5.0)
+	hud.show_title_card("Хранилище Узора · Глубина бездны · Средний уровень", 5.0)
+	for _i in range(4):
+		await process_frame
+	var notice := (hud.toasts.get_child(0) as Control).get_global_rect()
+	if not _verify(not notice.intersects(hud.vitals.get_global_rect()) and not notice.intersects(hud.minimap.get_global_rect()), "wrapped notice fits between portrait and map"):
+		return
+	var banner := hud.title_card.get_global_rect()
+	if not _verify(is_equal_approx(banner.get_center().x, 320.0) and banner.end.y < 155 and not banner.intersects(hud.minimap.get_global_rect()), "long chapter title fits above player"):
+		return
+	# Simultaneous buff timers and combo count share the space below the map.
+	hud.buff_bar.set_buffs({"power": {"label": "Усиление", "time": 25.0}})
+	hud.set_streak(12, 0.75)
+	if not _verify(not hud.streak_label.get_global_rect().intersects(hud.buff_bar.get_global_rect()), "streak does not cover effects"):
+		return
+	hud.set_streak(0, 0.0)
+	hud.buff_bar.set_buffs({})
+	hud.toasts.clear()
+
 	# No permanent key hint when nothing is nearby.
 	game.player.global_position = Vector2(700, 700)
 	for _i in range(3):

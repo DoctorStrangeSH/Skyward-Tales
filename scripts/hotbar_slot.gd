@@ -6,7 +6,8 @@ class_name HotbarSlot
 
 signal skill_dropped(slot_index: int, skill_id: String)
 
-const SIZE := Vector2(24, 24)
+const Trim := preload("res://scripts/hud_trim.gd")
+const SIZE := Vector2(26, 36)
 
 var key_text: String = ""
 var icon: Texture2D
@@ -23,6 +24,7 @@ var _hover := false
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	mouse_entered.connect(func() -> void:
 		_hover = true
@@ -33,6 +35,10 @@ func _init() -> void:
 
 func apply(entry: Dictionary) -> void:
 	var path := str(entry.get("icon", ""))
+	if path == "icons/skill_slash.png":
+		path = "icons/traveler_sword.png"
+	elif path == "icons/skill_fireball.png":
+		path = CombatSkills.icon_path("fireball")
 	var next_icon: Texture2D = WorldArt.texture(path) if not path.is_empty() and ResourceLoader.exists("res://assets/" + path) else null
 	var next_cooldown := float(entry.get("cooldown", 0.0))
 	var next_locked := str(entry.get("locked", ""))
@@ -41,13 +47,16 @@ func apply(entry: Dictionary) -> void:
 	if next_icon == icon and is_equal_approx(next_cooldown, cooldown) and next_locked == locked and next_count == count and key_text == str(entry.get("key", "")) and next_note == note and skill_name == str(entry.get("name", "")):
 		return
 	icon = next_icon
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if icon != null and icon.get_width() <= 16 else CanvasItem.TEXTURE_FILTER_LINEAR
 	cooldown = next_cooldown
 	locked = next_locked
 	count = next_count
 	note = next_note
 	key_text = str(entry.get("key", ""))
 	skill_name = str(entry.get("name", ""))
-	tooltip_text = str(entry.get("tooltip", skill_name))
+	tooltip_text = str(entry.get("tooltip", skill_name if locked.is_empty() else "%s · %s" % [skill_name, locked]))
+	if skill_index >= 0 and path.is_empty():
+		tooltip_text = "Пустая ячейка · Назначьте навык в окне героя (I)"
 	queue_redraw()
 
 func _can_drop_data(_at: Vector2, data: Variant) -> bool:
@@ -57,25 +66,29 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 	skill_dropped.emit(skill_index, str(data["skill_id"]))
 
 func _draw() -> void:
-	var rect := Rect2(Vector2.ZERO, SIZE)
-	var ready_glow := Color(0, 0, 0, 0)
-	if icon != null and cooldown <= 0.0 and locked.is_empty() and count != 0:
-		ready_glow = Color(1.0, 0.85, 0.5, 0.18)
-	UiStyle.draw_slot(self, rect, _hover, ready_glow)
+	var unavailable := not locked.is_empty() or count == 0
+	var frame := Trim.art("slot_hover" if _hover else "slot_normal")
+	var tint := Color("958fa0") if unavailable else Color("ebdace")
+	draw_texture_rect(frame, Rect2(0, 0, 26, 26), false, Color.WHITE if _hover else tint)
 	if icon != null:
-		var tint := Color(0.45, 0.45, 0.5) if not locked.is_empty() or count == 0 else Color.WHITE
-		draw_texture_rect(icon, Rect2(Vector2(4, 4), Vector2(16, 16)), false, tint)
+		draw_texture_rect(icon, Rect2(3, 3, 20, 20), false, Color("aaa4b1") if unavailable else Color.WHITE)
+	elif skill_index >= 0:
+		draw_texture_rect(Trim.art("experience"), Rect2(5, 5, 16, 16), false, Color("c6d6ff66"))
 	if cooldown > 0.0:
-		var shade_height := (SIZE.y - 2) * cooldown
-		draw_rect(Rect2(Vector2(1, SIZE.y - 1 - shade_height), Vector2(SIZE.x - 2, shade_height)), Color(0.05, 0.05, 0.12, 0.7))
+		var shade_height := 22.0 * cooldown
+		draw_rect(Rect2(2, 24 - shade_height, 22, shade_height), Trim.SHADE)
+		draw_rect(Rect2(3, 24 - shade_height, 20, 1), Trim.TEAL)
 	var font := UiFont.font()
-	var font_size := UiFont.px(7)
-	UiStyle.draw_key(self, Vector2(2, 8), key_text)
+	var key_color := Trim.TEXT if _hover else (Color("beb1a1") if unavailable else Trim.GOLD)
+	if key_text == "Пр":
+		# The dodge slot is flanked by two dividers, leaving room for the key.
+		draw_string(font, Vector2(-5, 35), "Пробел", HORIZONTAL_ALIGNMENT_CENTER, SIZE.x + 10, UiFont.BASE, key_color)
+	else:
+		draw_string(font, Vector2(0, 35), key_text, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, UiFont.BASE, key_color)
 	var corner := note if not note.is_empty() else (str(count) if count >= 0 else "")
-	if not corner.is_empty():
-		draw_string_outline(font, Vector2(0, SIZE.y - 2), corner, HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - 2, font_size, 3, Color(0, 0, 0, 0.9))
-		draw_string(font, Vector2(0, SIZE.y - 2), corner, HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - 2, font_size, Color(0.75, 0.88, 1.0) if not note.is_empty() else Color.WHITE)
 	if not locked.is_empty():
-		var text := locked if locked.length() <= 5 else "✦"
-		draw_string_outline(font, Vector2(0, SIZE.y - 3), text, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, font_size, 3, Color(0, 0, 0, 0.95))
-		draw_string(font, Vector2(0, SIZE.y - 3), text, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, font_size, Color(0.85, 0.85, 0.95))
+		corner = locked.trim_prefix("Ур. ") if locked.begins_with("Ур. ") else ""
+		draw_texture_rect(Trim.art("locked"), Rect2(15 - 6 * corner.length(), 14, 11, 12), false)
+	if not corner.is_empty():
+		draw_string_outline(font, Vector2(0, 24), corner, HORIZONTAL_ALIGNMENT_RIGHT, 25, UiFont.BASE, 3, Trim.INK)
+		draw_string(font, Vector2(0, 24), corner, HORIZONTAL_ALIGNMENT_RIGHT, 25, UiFont.BASE, Trim.TEAL if not note.is_empty() else Trim.TEXT)

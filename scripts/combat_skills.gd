@@ -21,8 +21,18 @@ static func definition(skill_id: String) -> Dictionary:
 static func is_spell(skill_id: String) -> bool:
 	return bool(definition(skill_id).get("spell", false))
 
+## The bar, the skill list and its drag preview should always show the same art.
+const KIT_ICONS := {
+	"fireball": "ui/hud/fireball.png",
+	"frostbolt": "ui/hud/frost_sigil.png",
+	"lunge": "icons/skyfire_blade.png",
+	"shockwave": "icons/titan_breaker.png",
+	"war_cry": "ui/status/strength.png",
+	"blade_wave": "icons/skyclaw_blade.png",
+}
+
 static func icon_path(skill_id: String) -> String:
-	return "icons/skill_%s.png" % skill_id
+	return str(KIT_ICONS.get(skill_id, "icons/skill_%s.png" % skill_id))
 
 ## Why the skill can't be used yet ("" when it can).
 func lock_reason(skill_id: String) -> String:
@@ -266,7 +276,7 @@ func hotbar_entries() -> Array:
 			"locked": lock_reason(skill_id) if not skill_id.is_empty() else "", "count": -1,
 		})
 	var dodge_total := maxf(0.01, player.get_dodge_cooldown()) if player.has_method("get_dodge_cooldown") else 1.0
-	entries.append({"key": "Пр", "icon": "icons/skill_dodge.png", "name": "Перекат", "cooldown": clampf(player.dodge_cooldown_left / dodge_total, 0.0, 1.0), "locked": "", "count": -1})
+	entries.append({"key": "Пр", "icon": "ui/status/haste.png", "name": "Перекат", "tooltip": "Перекат — пробел", "cooldown": clampf(player.dodge_cooldown_left / dodge_total, 0.0, 1.0), "locked": "", "count": -1})
 	entries.append({"key": "Q", "icon": "icons/health_potion.png", "name": "Зелье здоровья", "cooldown": 0.0, "locked": "", "count": int(player.inventory.get("health_potion", 0))})
 	entries.append({"key": "R", "icon": "icons/mana_potion.png", "name": "Зелье маны", "cooldown": 0.0, "locked": "", "count": int(player.inventory.get("mana_potion", 0))})
 	return entries

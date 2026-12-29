@@ -104,6 +104,7 @@ signal menu_tab_requested(tab_id: String)
 ## Main tells which tab is open ("" — none).
 var tab_provider: Callable = func() -> String: return ""
 var minimap: WorldMinimap
+var _navigation: Control
 var world_map_panel: PanelContainer
 var world_map_view: WorldMapPanel
 var world_map: WorldMinimap
@@ -122,8 +123,7 @@ func _ready() -> void:
 	add_child(root)
 
 	# Compact layout: vitals top-left, quest tracker under it, minimap
-	# top-right, spells bottom-left. Text uses outlines instead of panels so
-	# the world stays visible.
+	# top-right, attacks and spells centred at the bottom.
 	vitals = HudVitals.new()
 	vitals.position = Vector2(6, 6)
 	root.add_child(vitals)
@@ -141,8 +141,12 @@ func _ready() -> void:
 	# The tracker panel replaces the two plain lines (kept for old callers).
 	quest_label.visible = false
 	side_quest_label.visible = false
+	_navigation = Control.new()
+	_navigation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_navigation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_navigation)
 	quest_tracker = QuestTracker.new()
-	root.add_child(quest_tracker)
+	_navigation.add_child(quest_tracker)
 	buff_label = _make_label("", 9, Color(0.72, 1.0, 0.72))
 	buff_label.position = Vector2(486, 126)
 	buff_label.size = Vector2(132, 30)
@@ -151,11 +155,11 @@ func _ready() -> void:
 	buff_bar = BuffBar.new()
 	buff_bar.position = Vector2(446, 129)
 	buff_bar.size = Vector2(180, 40)
-	root.add_child(buff_bar)
+	_navigation.add_child(buff_bar)
 
 	minimap = preload("res://scripts/world_minimap.gd").new() as WorldMinimap
 	minimap.position = Vector2(484, 6)
-	root.add_child(minimap)
+	_navigation.add_child(minimap)
 
 	world_map_view = WorldMapPanel.new()
 	root.add_child(world_map_view)
@@ -216,9 +220,10 @@ func _ready() -> void:
 	message_label.visible = false
 	root.add_child(message_label)
 	toasts = ToastStack.new()
-	toasts.position = Vector2(160, 6)
-	toasts.size = Vector2(330, 60)
-	toasts.custom_minimum_size = Vector2(330, 0)
+	# Even long, wrapped notices fit between the portrait and the map.
+	var notice_x := vitals.position.x + vitals.size.x + 8
+	toasts.position = Vector2(notice_x, 8)
+	toasts.size = Vector2(minimap.position.x - notice_x - 8, 60)
 	root.add_child(toasts)
 
 	prompt_label = _make_label("", 9, Color(0.97, 0.97, 0.9))
@@ -313,65 +318,76 @@ func _ready() -> void:
 	root.add_child(menu_tabs)
 	menu_tabs.tab_requested.connect(func(id: String) -> void: menu_tab_requested.emit(id))
 
-	# Dialogue box: portrait on the left, name tag, text and choices.
+	_build_dialogue(root)
+
+const Faces := preload("res://scripts/face_atlas.gd")
+const DIALOGUE_FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
+var _conversation: ScrollContainer
+var _lines: VBoxContainer
+
+func _build_dialogue(root: Control) -> void:
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.position = Vector2(12, 262)
-	dialogue_panel.custom_minimum_size = Vector2(616, 90)
-	var dialogue_style := _panel_style(Color(0.08, 0.07, 0.13, 0.96))
-	dialogue_style.set_border_width_all(2)
-	dialogue_style.set_corner_radius_all(5)
-	dialogue_style.set_content_margin_all(8)
-	dialogue_panel.add_theme_stylebox_override("panel", UiStyle.panel(false, 10))
+	dialogue_panel.custom_minimum_size = Vector2(616, 80)
+	dialogue_panel.add_theme_stylebox_override("panel", UiStyle.panel(false, 11))
 	root.add_child(dialogue_panel)
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dialogue_row := HBoxContainer.new()
-	dialogue_row.add_theme_constant_override("separation", 10)
-	dialogue_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_panel.add_child(dialogue_row)
-	var portrait_frame := PanelContainer.new()
-	var portrait_style := StyleBoxFlat.new()
-	portrait_style.bg_color = Color(0.2, 0.32, 0.36)
-	portrait_style.border_color = Color(0.93, 0.78, 0.47)
-	portrait_style.set_border_width_all(1)
-	portrait_style.set_corner_radius_all(3)
-	portrait_frame.add_theme_stylebox_override("panel", UiStyle.panel(true, 4))
-	portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_row.add_child(portrait_frame)
-	dialogue_portrait = TextureRect.new()
-	dialogue_portrait.custom_minimum_size = Vector2(64, 64)
-	dialogue_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	dialogue_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	dialogue_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dialogue_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_frame.add_child(dialogue_portrait)
-	var dialogue_column := VBoxContainer.new()
-	dialogue_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dialogue_column.add_theme_constant_override("separation", 3)
-	dialogue_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_row.add_child(dialogue_column)
-	dialogue_speaker_label = _make_label("", 11, Color(1.0, 0.85, 0.5))
-	dialogue_column.add_child(dialogue_speaker_label)
-	dialogue_label = _make_label("", 10, Color(0.97, 0.95, 0.88))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_panel.add_child(row)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiStyle.inset(Color("070e21"), UiStyle.GOLD, 2))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(frame)
+	dialogue_portrait = UiStyle.icon("", 78)
+	frame.add_child(dialogue_portrait)
+	# Merchants and the settlement board can offer more answers than fit
+	# on screen. Cap their column and let the wheel or focus reveal the rest.
+	_conversation = ScrollContainer.new()
+	_conversation.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_conversation.follow_focus = true
+	_conversation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_conversation)
+	_lines = VBoxContainer.new()
+	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lines.add_theme_constant_override("separation", 3)
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_conversation.add_child(_lines)
+	dialogue_speaker_label = UiStyle.heading("", 15)
+	dialogue_speaker_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lines.add_child(dialogue_speaker_label)
+	dialogue_label = UiStyle.label("", 10)
+	dialogue_label.add_theme_font_override("font", DIALOGUE_FONT)
+	dialogue_label.add_theme_font_size_override("font_size", 12)
+	dialogue_label.add_theme_constant_override("line_spacing", 0)
 	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.custom_minimum_size = Vector2(510, 0)
-	dialogue_column.add_child(dialogue_label)
+	_lines.add_child(dialogue_label)
 	dialogue_choices_container = VBoxContainer.new()
+	dialogue_choices_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_choices_container.add_theme_constant_override("separation", 2)
-	dialogue_column.add_child(dialogue_choices_container)
-	dialogue_hint_label = _make_label("E — продолжить", 8, Color(0.7, 0.72, 0.8))
+	_lines.add_child(dialogue_choices_container)
+	dialogue_hint_label = UiStyle.label("E — продолжить", 9, UiStyle.TEAL)
 	dialogue_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	dialogue_column.add_child(dialogue_hint_label)
+	_lines.add_child(dialogue_hint_label)
 	dialogue_panel.visible = false
+	_lines.minimum_size_changed.connect(_fit_dialogue)
+
 
 func _process(delta: float) -> void:
 	if message_time > 0.0:
 		message_time -= delta
 		if message_time <= 0.0:
 			message_label.text = ""
-	# Toasts hide under big windows (the windows show their own status).
-	if toasts != null:
-		toasts.visible = not (inventory_open or crafting_visible or journal_visible or skills_visible or bestiary_visible or world_map_visible or activities_visible or calendar_visible)
+	# Don't leave fragments of the HUD behind books or dialogue choices.
+	# The purse stays visible while shopping.
+	var book_open := inventory_open or crafting_visible or world_map_visible or overlay_visible()
+	toasts.visible = not book_open
+	vitals.visible = not book_open
+	action_bar.visible = not book_open and not dialogue_visible
+	var tall_dialogue := dialogue_visible and dialogue_panel.position.y <= maxf(buff_bar.get_rect().end.y, quest_tracker.get_rect().end.y)
+	_navigation.visible = not book_open and not tall_dialogue
 	if menu_tabs != null:
 		var open_tab: String = str(tab_provider.call())
 		if open_tab.is_empty() != not menu_tabs.visible or (not open_tab.is_empty() and not (menu_tabs.buttons[open_tab] as Button).button_pressed):
@@ -380,7 +396,8 @@ func _process(delta: float) -> void:
 			menu_tabs.move_to_front()
 	# Big title cards hide while a window (journal, bag...) covers the screen.
 	if title_card != null and is_instance_valid(title_card):
-		title_card.visible = not (journal_view.visible or inventory_open or world_map_visible or overlay_visible())
+		var covered := dialogue_visible and dialogue_panel.get_rect().intersects(title_card.get_rect())
+		title_card.visible = not book_open and not covered
 
 func _unhandled_input(event: InputEvent) -> void:
 	if world_map_visible:
@@ -713,39 +730,35 @@ const PORTRAITS := {"Элиан": "elder", "Мира": "cartographer", "Бран
 
 func _set_speaker(speaker: String) -> void:
 	dialogue_speaker_label.text = "" if speaker == StoryScene.NARRATOR else speaker
-	var portrait: Texture2D = null
+	var id := ""
 	for key in PORTRAITS:
 		if speaker.contains(key):
-			var face: Texture2D = WorldArt.texture("sprites/portraits/%s.png" % PORTRAITS[key]) if ResourceLoader.exists("res://assets/sprites/portraits/%s.png" % PORTRAITS[key]) else null
-			var sheet: Texture2D = WorldArt.texture("sprites/npcs/%s.png" % PORTRAITS[key]) if face == null and ResourceLoader.exists("res://assets/sprites/npcs/%s.png" % PORTRAITS[key]) else null
-			if face != null:
-				portrait = face
-			elif sheet != null:
-				var atlas := AtlasTexture.new()
-				atlas.atlas = sheet
-				atlas.region = Rect2(4, 0, 24, 24)  # head and shoulders of the idle frame
-				portrait = atlas
+			id = PORTRAITS[key]
 			break
-	if portrait == null and not speaker.is_empty():
-		# Newer villagers: the portrait of their own look (regions.json).
-		var face_id := RegionCatalog.portrait_id(speaker)
-		if not face_id.is_empty():
-			portrait = WorldArt.texture("sprites/portraits/%s.png" % face_id)
-	dialogue_portrait.texture = portrait
-	dialogue_portrait.get_parent().visible = portrait != null
+	if id.is_empty() and not speaker.is_empty():
+		id = RegionCatalog.portrait_id(speaker)
+	var path := ""
+	if not id.is_empty():
+		for folder in ["portraits", "npcs"]:
+			var candidate := "sprites/%s/%s.png" % [folder, id]
+			if ResourceLoader.exists("res://assets/" + candidate):
+				path = candidate
+				break
+	_set_portrait(path)
 
 func _set_portrait(rel_path: String) -> void:
 	var portrait: Texture2D = null
-	if not rel_path.is_empty():
+	if rel_path.begins_with("sprites/portraits/"):
+		portrait = Faces.get_face(rel_path.get_file().get_basename())
+	elif not rel_path.is_empty():
 		var sheet := WorldArt.texture(rel_path)
-		if sheet != null and rel_path.begins_with("sprites/portraits/"):
-			portrait = sheet
-		elif sheet != null:
+		if sheet != null:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = sheet
 			atlas.region = Rect2(4, 0, 24, 24)
 			portrait = atlas
 	dialogue_portrait.texture = portrait
+	dialogue_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if portrait != null and portrait.get_width() > 78 else CanvasItem.TEXTURE_FILTER_NEAREST
 	dialogue_portrait.get_parent().visible = portrait != null
 
 ## One line of a story scene (StoryScene); E continues.
@@ -766,28 +779,35 @@ func show_scene_line(speaker: String, message: String, portrait_path: String) ->
 	dialogue_visible = true
 	_layout_dialogue()
 
-## Big chapter title in the middle of the screen that fades in and out.
 ## Hit streak counter under the minimap: "×12 В УДАРЕ!".
 var streak_label: Label
+var _streak_remaining: float = 0.0
 
 func set_streak(count: int, left: float) -> void:
 	if streak_label == null:
-		streak_label = Label.new()
-		streak_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		streak_label = UiStyle.heading("", 16)
 		streak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		streak_label.position = Vector2(500, 128)
-		streak_label.size = Vector2(132, 30)
-		streak_label.add_theme_font_size_override("font_size", UiFont.px(16))
-		streak_label.add_theme_constant_override("outline_size", 4)
-		streak_label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.03))
-		dialogue_panel.get_parent().add_child(streak_label)
+		streak_label.position.x = minimap.position.x
+		streak_label.size = Vector2(minimap.size.x, 23)
+		streak_label.add_theme_constant_override("outline_size", 3)
+		streak_label.add_theme_color_override("font_outline_color", Color("0d1020"))
+		streak_label.draw.connect(_draw_streak_timer)
+		_navigation.add_child(streak_label)
 	streak_label.visible = count >= 3
 	if count < 3:
 		return
-	var hot := count >= 20
+	streak_label.position.y = buff_bar.position.y + (buff_bar.size.y if not buff_bar.buffs.is_empty() else 0.0)
 	streak_label.text = "×%d%s" % [count, "  В УДАРЕ!" if count >= 10 else ""]
-	streak_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.25) if hot else (Color(1.0, 0.8, 0.3) if count >= 10 else Color(0.95, 0.95, 0.9)))
-	streak_label.modulate.a = clampf(0.35 + left, 0.0, 1.0)
+	streak_label.add_theme_color_override("font_color", Color("ff9460") if count >= 20 else (UiStyle.TITLE if count >= 10 else UiStyle.TEXT))
+	streak_label.self_modulate.a = clampf(0.35 + left, 0.0, 1.0)
+	_streak_remaining = clampf(left, 0.0, 1.0)
+	streak_label.queue_redraw()
+
+func _draw_streak_timer() -> void:
+	var length := minf(streak_label.size.x, maxf(34.0, streak_label.get_minimum_size().x))
+	var end := streak_label.size
+	streak_label.draw_line(end - Vector2(length, 0), end, Color("101321"), 2.5)
+	streak_label.draw_line(end - Vector2(length * _streak_remaining, 0), end, UiStyle.TEAL, 1.0)
 
 ## A small "saved" badge in the corner: a spinning gem, then a check mark.
 func show_save_indicator() -> void:
@@ -800,16 +820,23 @@ func show_title_card(text: String, duration: float = 3.0) -> void:
 	# A newer card replaces the old one instead of piling on top of it.
 	if title_card != null and is_instance_valid(title_card):
 		title_card.queue_free()
-	var card := Label.new()
-	card.text = text
-	card.add_theme_font_size_override("font_size", UiFont.px(20))
-	card.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
-	card.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.08))
-	card.add_theme_constant_override("outline_size", 5)
+	# Keep the area over the player clear and leave room for both side panels.
+	var card := UiStyle.heading(text, 21)
+	var width := clampf(UiStyle.DISPLAY_FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 16, 126.0, 270.0)
+	if width >= 270:
+		card.add_theme_font_size_override("font_size", 16)
+		card.add_theme_constant_override("line_spacing", 0)
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	card.position = Vector2(0, 110)
-	card.size = Vector2(640, 40)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	card.position = Vector2(roundf((640 - width) / 2.0), 100)
+	card.size = Vector2(width, 35)
+	var wash := Control.new()
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wash.show_behind_parent = true
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wash.draw.connect(preload("res://scripts/hud_trim.gd").banner.bind(wash))
+	card.add_child(wash)
 	card.modulate.a = 0.0
 	dialogue_panel.get_parent().add_child(card)
 	var tween := card.create_tween()
@@ -823,9 +850,18 @@ func show_title_card(text: String, duration: float = 3.0) -> void:
 ## Story scenes on the engine (stage 20): black bars top and bottom.
 var letterbox_bars: Array[ColorRect] = []
 var fade_rect: ColorRect
+var _letterbox_active := false
+var _letterbox_tween: Tween
+var _fade_tween: Tween
 const LETTERBOX := 30.0
 
 func set_letterbox(on: bool, time: float = 0.45) -> void:
+	# A skipped scene may end before the bars have even started moving.
+	_letterbox_active = on
+	if _letterbox_tween != null and _letterbox_tween.is_valid():
+		_letterbox_tween.kill()
+	if time > 0.0:
+		_letterbox_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
 	if letterbox_bars.is_empty():
 		for top in [true, false]:
 			var bar := ColorRect.new()
@@ -838,19 +874,24 @@ func set_letterbox(on: bool, time: float = 0.45) -> void:
 			dialogue_panel.get_parent().move_child(bar, 0)
 			letterbox_bars.append(bar)
 	# The game's own panels step aside while a scene plays.
-	for panel in [vitals, minimap, quest_tracker, action_bar]:
-		if panel != null and is_instance_valid(panel):
-			(panel as CanvasItem).create_tween().tween_property(panel, "modulate:a", 0.0 if on else 1.0, maxf(0.01, time))
+	for panel in [vitals, _navigation, action_bar, toasts]:
+		if time <= 0.0:
+			panel.modulate.a = 0.0 if on else 1.0
+		else:
+			_letterbox_tween.tween_property(panel, "modulate:a", 0.0 if on else 1.0, time)
 	for bar in letterbox_bars:
 		var top := bool(bar.get_meta("top"))
 		var target := (0.0 if on else -LETTERBOX) if top else (360.0 - LETTERBOX if on else 360.0)
 		if time <= 0.0:
 			bar.position.y = target
 		else:
-			bar.create_tween().tween_property(bar, "position:y", target, time).set_trans(Tween.TRANS_SINE)
+			_letterbox_tween.tween_property(bar, "position:y", target, time)
 
 func letterbox_on() -> bool:
-	return not letterbox_bars.is_empty() and letterbox_bars[0].position.y > -LETTERBOX * 0.5
+	return _letterbox_active
+
+func world_faded() -> bool:
+	return is_instance_valid(fade_rect) and (fade_rect.modulate.a > 0.0 or (_fade_tween != null and _fade_tween.is_running()))
 
 ## Fades the world to a colour (alpha 1) or back (alpha 0); the dialogue box
 ## stays on top.
@@ -863,16 +904,18 @@ func fade_world(alpha: float, time: float = 0.6, color: Color = Color(0.01, 0.01
 		dialogue_panel.get_parent().add_child(fade_rect)
 		dialogue_panel.get_parent().move_child(fade_rect, 0)
 	fade_rect.color = color
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
 	if time <= 0.0:
 		fade_rect.modulate.a = alpha
 	else:
-		fade_rect.create_tween().tween_property(fade_rect, "modulate:a", alpha, time)
+		_fade_tween = fade_rect.create_tween()
+		_fade_tween.tween_property(fade_rect, "modulate:a", alpha, time)
 
 func flash_screen(color: Color, duration: float = 0.4) -> void:
 	var rect := ColorRect.new()
 	rect.color = color
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	rect.size = Vector2(640, 360)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_panel.get_parent().add_child(rect)
 	dialogue_panel.get_parent().move_child(rect, 0)
@@ -881,7 +924,15 @@ func flash_screen(color: Color, duration: float = 0.4) -> void:
 	tween.tween_callback(rect.queue_free)
 
 func _layout_dialogue() -> void:
-	# Grow upwards from the bottom edge so long choice lists stay on screen.
+	dialogue_speaker_label.visible = not dialogue_speaker_label.text.is_empty()
+	_conversation.scroll_vertical = 0
+	_fit_dialogue()
+
+func _fit_dialogue() -> void:
+	if not dialogue_panel.visible:
+		return
+	# Text wraps again when a portrait appears. Re-measure after that pass.
+	_conversation.custom_minimum_size.y = minf(270.0, _lines.get_combined_minimum_size().y)
 	dialogue_panel.reset_size()
 	dialogue_panel.position.y = 352.0 - dialogue_panel.get_combined_minimum_size().y
 
@@ -909,7 +960,7 @@ func show_dialogue_choices(speaker: String, message: String, choices: Array[Dict
 		if choice_id.is_empty():
 			continue
 		var button := Button.new()
-		button.text = "▸ " + choice_label
+		button.text = "›  " + choice_label
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size = Vector2(0, 15)
 		button.add_theme_font_size_override("font_size", UiFont.px(9))
@@ -923,6 +974,10 @@ func show_dialogue_choices(speaker: String, message: String, choices: Array[Dict
 
 func _style_choice(button: Button) -> void:
 	UiStyle.style_button(button)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_override("font", DIALOGUE_FONT)
+	button.add_theme_font_size_override("font_size", 11)
 
 func _on_dialogue_choice_pressed(choice_id: String) -> void:
 	dialogue_choice_selected.emit(choice_id)

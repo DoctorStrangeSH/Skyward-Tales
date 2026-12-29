@@ -7,17 +7,15 @@ class_name ToastStack
 const MAX_TOASTS := 3
 const FADE_TIME := 0.35
 
-const STYLES := {
-	"info": [Color(0.08, 0.07, 0.13, 0.9), Color(0.93, 0.78, 0.47, 0.8), Color(1.0, 0.93, 0.75)],
-	"tip": [Color(0.06, 0.1, 0.16, 0.9), Color(0.45, 0.8, 1.0, 0.85), Color(0.75, 0.92, 1.0)],
-}
+const Trim := preload("res://scripts/hud_trim.gd")
+const INSET := 11.0
 
 var _toasts: Array[Dictionary] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN
-	add_theme_constant_override("separation", 2)
+	add_theme_constant_override("separation", 3)
 
 func push(text: String, duration: float = 2.5, kind: String = "info") -> void:
 	if text.is_empty():
@@ -32,27 +30,26 @@ func push(text: String, duration: float = 2.5, kind: String = "info") -> void:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var colors: Array = STYLES.get(kind, STYLES["info"])
+	var accent := Trim.TEAL if kind == "tip" else Trim.GOLD
 	var style := StyleBoxFlat.new()
-	style.bg_color = colors[0]
-	style.border_color = colors[1]
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 7
-	style.content_margin_right = 7
-	style.content_margin_top = 2
-	style.content_margin_bottom = 2
+	style.bg_color = Color("101326ee")
+	style.border_color = Color(accent, 0.78)
+	style.border_width_top = 1
+	style.border_width_bottom = 1
+	style.content_margin_left = INSET
+	style.content_margin_right = INSET
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
 	panel.add_theme_stylebox_override("panel", style)
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", UiFont.px(9))
-	label.add_theme_color_override("font_color", colors[2])
+	panel.draw.connect(func() -> void:
+		for x in [4.5, panel.size.x - 4.5]:
+			Trim.jewel(panel, Vector2(x, panel.size.y * 0.5), 2.5))
+	var label := UiStyle.label(text, 9, Trim.TEAL if kind == "tip" else Trim.TEXT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Short messages size to their text; long ones wrap at a fixed width.
-	if text.length() > 60:
+	var max_width := size.x - INSET * 2.0
+	if UiFont.font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.BASE).x > max_width:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(316, 0)
+		label.custom_minimum_size = Vector2(max_width, 0)
 	panel.add_child(label)
 	add_child(panel)
 	_toasts.append({"text": text, "time": duration, "panel": panel})

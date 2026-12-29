@@ -61,6 +61,15 @@ func _run() -> void:
 	if game.hud.fade_rect.modulate.a > 0.05:
 		return _fail("the world brightens again")
 
+	# Skipping in the same frame cancels both the incoming bars and the fade.
+	game.story.play("_cine_test")
+	game.story.skip()
+	await _wait(0.75)
+	if game.hud.world_faded() or game.hud.letterbox_on() or game.hud.letterbox_bars[0].position.y > -GameHud.LETTERBOX + 0.1:
+		return _fail("instant skip leaves no bars or darkening")
+	if not game.hud.action_bar.is_visible_in_tree() or game.hud.action_bar.modulate.a < 0.99 or game.hud.vitals.modulate.a < 0.99:
+		return _fail("instant skip restores the HUD")
+
 	# A plain conversation has no bars.
 	game.story.play_steps(["Привет."], "elder", "Элиан")
 	await _wait(0.5)
