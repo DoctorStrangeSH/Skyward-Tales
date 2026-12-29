@@ -1,50 +1,40 @@
 extends PanelContainer
 class_name HeroCreationPanel
 
-## Pick the hero's look (boy / girl) and name before a new adventure.
-
 signal confirmed(hero_name: String, gender: String)
 signal cancelled
 
-var gender: String = "m"
+const Faces := preload("res://scripts/face_atlas.gd")
+const CARD_SIZE := Vector2(188, 106)
+const PORTRAIT_SIZE := 96.0
+const IDLE_STEP := 1.0 / 6.0
+
+var gender := "m"
 var difficulty_picker: OptionButton
 var name_edit: LineEdit
 var male_button: Button
 var female_button: Button
-var _name_touched: bool = false
+var _name_touched := false
+var _cards: Dictionary = {}
+var _frame_clock := 0.0
+var _frame := 0
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(300, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.06, 0.11, 0.95)
-	style.border_color = Color(0.93, 0.78, 0.47, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(12)
-	add_theme_stylebox_override("panel", UiStyle.panel(true))
+	add_theme_stylebox_override("panel", UiStyle.panel(true, 19))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	add_child(box)
-	var title := Label.new()
-	title.text = "Кто отправится в путь?"
+	var title := UiStyle.heading("Кто отправится в путь?", 20)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", UiFont.px(14))
-	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
 	box.add_child(title)
-	# Two hero cards with the living idle animation; the chosen one glows.
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
+	var row := _row(box)
 	male_button = _card(row, "Юноша", "m")
 	female_button = _card(row, "Девушка", "f")
-	var name_label := Label.new()
-	name_label.text = "Имя"
-	name_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
-	box.add_child(name_label)
+	var fields := _row(box)
+	var name_column := _field(fields, "Имя героя")
 	name_edit = LineEdit.new()
 	name_edit.max_length = 14
-	# Typing replaces the default name instead of appending to it.
+	name_edit.custom_minimum_size.y = 23
 	name_edit.select_all_on_focus = true
 	name_edit.focus_entered.connect(func() -> void:
 		if not _name_touched:
@@ -54,115 +44,124 @@ func _ready() -> void:
 			name_edit.select_all.call_deferred())
 	name_edit.placeholder_text = "Введите имя"
 	name_edit.text_changed.connect(func(_t: String) -> void: _name_touched = true)
-	box.add_child(name_edit)
-	# Этап 24: difficulty of the new adventure (can be changed later in settings).
-	var level_label := Label.new()
-	level_label.text = "Сложность"
-	level_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
-	box.add_child(level_label)
+	name_column.add_child(name_edit)
+	var difficulty := _field(fields, "Сложность")
 	difficulty_picker = OptionButton.new()
-	for name in Difficulty.names():
-		difficulty_picker.add_item(str(name))
+	difficulty_picker.custom_minimum_size.y = 23
+	for level_name in Difficulty.names():
+		difficulty_picker.add_item(str(level_name))
 	difficulty_picker.select(Difficulty.default_level())
-	box.add_child(difficulty_picker)
-	var level_text := Label.new()
+	difficulty.add_child(difficulty_picker)
+	var level_text := UiStyle.label(str(Difficulty.info(difficulty_picker.selected)["text"]), 9, UiStyle.MUTED)
 	level_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	level_text.custom_minimum_size = Vector2(220, 0)
-	level_text.add_theme_font_size_override("font_size", UiFont.px(8))
-	level_text.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
-	level_text.text = str(Difficulty.info(difficulty_picker.selected)["text"])
+	level_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_text.custom_minimum_size = Vector2(CARD_SIZE.x * 2 + 10, 28)
 	box.add_child(level_text)
 	difficulty_picker.item_selected.connect(func(index: int) -> void:
 		level_text.text = str(Difficulty.info(index)["text"])
 		GameSettings.set_float("difficulty", float(index)))
-	var start := Button.new()
-	start.text = "Начать приключение"
-	start.custom_minimum_size = Vector2(0, 32)
-	start.pressed.connect(confirm)
-	box.add_child(start)
+	var actions := _row(box)
 	var back := Button.new()
 	back.text = "Назад"
+	back.custom_minimum_size.x = 94
 	back.pressed.connect(func() -> void: cancelled.emit())
-	box.add_child(back)
-	select_gender("m")
+	actions.add_child(back)
+	var start := Button.new()
+	start.text = "Начать приключение"
+	start.custom_minimum_size = Vector2(0, 27)
+	start.size_flags_horizontal = SIZE_EXPAND_FILL
+	start.add_theme_stylebox_override("normal", UiStyle.inset(Color("19434c"), UiStyle.GOLD, 2))
+	start.add_theme_font_override("font", UiStyle.DISPLAY_FONT)
+	start.add_theme_font_size_override("font_size", 14)
+	start.add_theme_color_override("font_color", UiStyle.TITLE)
+	start.pressed.connect(confirm)
+	actions.add_child(start)
+	select_gender(gender)
 
-var _cards: Dictionary = {}
-var _frame_clock: float = 0.0
-var _frame: int = 0
+func _row(parent: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	return row
+
+func _field(parent: HBoxContainer, caption: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = CARD_SIZE.x
+	column.add_theme_constant_override("separation", 3)
+	column.add_child(UiStyle.label(caption, 9, UiStyle.TITLE))
+	parent.add_child(column)
+	return column
 
 func _card(parent: HBoxContainer, label: String, value: String) -> Button:
 	var button := Button.new()
 	button.toggle_mode = true
-	button.custom_minimum_size = Vector2(118, 118)
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(func() -> void: select_gender(value))
-	var art := TextureRect.new()
-	art.custom_minimum_size = Vector2(96, 96)
-	art.position = Vector2(11, 4)
-	art.size = Vector2(96, 96)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(art)
-	var caption := Label.new()
-	caption.text = label
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.position = Vector2(0, 100)
-	caption.size = Vector2(118, 14)
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(caption)
+	button.custom_minimum_size = CARD_SIZE
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.pressed.connect(select_gender.bind(value))
 	parent.add_child(button)
-	var atlas := AtlasTexture.new()
-	var sheet := WorldArt.texture("sprites/chibi/%s/idle.png" % ("hero_f" if value == "f" else "hero_m"))
-	if sheet != null:
-		atlas.atlas = sheet
-		atlas.region = Rect2(16, 12, 32, 32)
-	art.texture = atlas
-	_cards[value] = atlas
+	var id := "hero_" + value
+	var face := UiStyle.icon("", int(PORTRAIT_SIZE))
+	face.texture = Faces.get_face(id)
+	face.texture_filter = TEXTURE_FILTER_LINEAR
+	face.size = Vector2.ONE * PORTRAIT_SIZE
+	face.position = Vector2(5, 5)
+	button.add_child(face)
+
+	# Source sheets have eight directions, one per row. Keep the entire cell
+	# around the feet so the idle animation never crops hair or neighbours.
+	var idle := AtlasTexture.new()
+	idle.atlas = WorldArt.texture("sprites/chibi/%s/idle.png" % id)
+	var cell := idle.atlas.get_height() / 8.0
+	idle.region = Rect2(0, 0, cell, cell)
+	idle.filter_clip = true
+	var sprite := UiStyle.icon("", 0)
+	sprite.texture = idle
+	sprite.size = Vector2(94, 94)
+	sprite.position = Vector2(97, -6)
+	button.add_child(sprite)
+	var caption := UiStyle.heading(label, 13)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.position = Vector2(101, 79)
+	caption.size = Vector2(86, 20)
+	button.add_child(caption)
+	_cards[value] = idle
 	return button
 
 func _process(delta: float) -> void:
-	_frame_clock += delta
-	if _frame_clock < 0.16:
+	if not is_visible_in_tree():
 		return
-	_frame_clock = 0.0
-	_frame = (_frame + 1) % 6
-	for value in _cards:
-		var atlas: AtlasTexture = _cards[value]
-		# The chosen hero breathes; the other stands still.
-		atlas.region = Rect2(16 + 64 * (_frame if value == gender else 0), 12, 32, 32)
+	_frame_clock += delta
+	if _frame_clock < IDLE_STEP:
+		return
+	_frame_clock = fmod(_frame_clock, IDLE_STEP)
+	var atlas: AtlasTexture = _cards[gender]
+	var stride := atlas.region.size.x
+	_frame = (_frame + 1) % roundi(atlas.atlas.get_width() / stride)
+	atlas.region.position.x = stride * _frame
 
 func select_gender(value: String) -> void:
 	gender = "f" if value == "f" else "m"
-	male_button.button_pressed = gender == "m"
-	female_button.button_pressed = gender == "f"
-	# The chosen card glows gold; the other one fades back.
 	_style_card(male_button, gender == "m")
 	_style_card(female_button, gender == "f")
 	if not _name_touched or name_edit.text.strip_edges().is_empty():
 		name_edit.text = StoryText.DEFAULT_NAMES[gender]
 		_name_touched = false
-	for card in _cards:
-		(_cards[card] as AtlasTexture).region.position.x = 16
+	_frame = 0
+	for card in _cards.values():
+		(card as AtlasTexture).region.position.x = 0
 
 func _style_card(button: Button, chosen: bool) -> void:
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(6)
-	style.set_border_width_all(3 if chosen else 1)
-	style.border_color = Color(1.0, 0.82, 0.36) if chosen else Color(0.36, 0.3, 0.42)
-	style.bg_color = Color(0.32, 0.22, 0.12, 0.95) if chosen else Color(0.1, 0.09, 0.14, 0.9)
-	style.shadow_color = Color(1.0, 0.75, 0.3, 0.45) if chosen else Color(0, 0, 0, 0)
-	style.shadow_size = 6 if chosen else 0
-	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+	button.button_pressed = chosen
+	var style := UiStyle.inset(Color("17364b") if chosen else UiStyle.SLOT_BG, UiStyle.TITLE if chosen else UiStyle.SLOT_EDGE)
+	style.set_border_width_all(2 if chosen else 1)
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var variant := style.duplicate() as StyleBoxFlat
-		if state.begins_with("hover") and not chosen:
-			variant.border_color = Color(0.7, 0.6, 0.45)
+		if state.begins_with("hover"):
+			variant.bg_color = Color("23405a")
+			variant.border_color = UiStyle.TITLE
 		button.add_theme_stylebox_override(state, variant)
-	button.modulate = Color.WHITE if chosen else Color(0.7, 0.7, 0.75)
-	var caption := button.get_child(1) as Label
-	if caption != null:
-		caption.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5) if chosen else Color(0.75, 0.75, 0.8))
+	button.modulate = Color.WHITE if chosen else Color("b0b4c4")
 
 func hero_data() -> Dictionary:
 	var hero_name := name_edit.text.strip_edges()

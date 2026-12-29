@@ -12,7 +12,7 @@ static func slot_path(slot: int) -> String:
 	return SAVE_PATH if slot <= 1 else "user://skyward_tales_save_%d.json" % slot
 
 ## What the slot holds, for the title menu: {} when empty, else
-## {slot, name, level, region, saved_at, ng, ending}.
+## {slot, name, gender, level, region, saved_at, ng, ending}.
 static func slot_summary(slot: int) -> Dictionary:
 	var data := load_latest(slot_path(slot))
 	if data.is_empty():
@@ -20,7 +20,7 @@ static func slot_summary(slot: int) -> Dictionary:
 	var player: Dictionary = data.get("player", {}) if data.get("player", {}) is Dictionary else {}
 	var world: Dictionary = data.get("world", {}) if data.get("world", {}) is Dictionary else {}
 	var flags: Variant = world.get("story_flags", {})
-	return {"slot": slot, "name": str(player.get("hero_name", "Герой")), "level": int(player.get("level", 1)),
+	return {"slot": slot, "name": str(player.get("hero_name", "Герой")), "level": int(player.get("level", 1)), "gender": str(player.get("hero_gender", "m")),
 		"region": str(world.get("region", "greenreach")), "saved_at": float(data.get("saved_at", 0.0)), "ng": int(world.get("ng_plus", 0)),
 		"ending": flags is Dictionary and ((flags as Dictionary).has("ending_restore") or (flags as Dictionary).has("ending_lower"))}
 
