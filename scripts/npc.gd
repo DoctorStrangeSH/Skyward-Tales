@@ -4,6 +4,7 @@ class_name WorldNpc
 signal interacted(source: Node2D)
 
 const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd")
+const SPEECH_FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
 
 @export var display_name: String = "Путник"
 @export var outfit_color: Color = Color(0.53, 0.36, 0.66)
@@ -13,6 +14,7 @@ const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd"
 var visual: DirectionalSprite
 ## "", "quest", "ready" or "service" — set by SkywardGame every few frames.
 var marker: String = ""
+var marker_height := 30.0
 ## Companions travel with the hero and are never cleared with the region.
 var is_companion: bool = false
 var _marker_time: float = 0.0
@@ -24,7 +26,12 @@ var asleep: bool = false
 var sleep_on_arrival: bool = false
 var bubble_text: String = ""
 var bubble_time: float = 0.0
+var _speech: Node2D
 var _path: Array = []
+## A villager keeps their route while they turn to listen to the player.
+var attending := false
+var _needs_route := false
+var _shadow: Sprite2D
 var _life_clock: float = 0.0
 var _idle_moving: bool = false
 
@@ -46,10 +53,11 @@ func _ready() -> void:
 		visual.set_moving(true)  # gentle idle breathing
 		_idle_moving = true
 		add_child(visual)
-	GroundShadows.attach(self, 14.0)
+	_shadow = GroundShadows.attach(self, 14.0)
 	queue_redraw()
 
 func interact() -> void:
+	say("", 0.0)
 	# Asleep behind a door: no conversation, only a sleepy answer to a knock.
 	if asleep and get_parent() != null and get_parent().has_method("knock_on_door"):
 		get_parent().knock_on_door(self)
@@ -60,18 +68,68 @@ func interact() -> void:
 func say(text: String, duration: float = 4.5) -> void:
 	bubble_text = text
 	bubble_time = duration
-	queue_redraw()
+	if not text.is_empty() and _speech == null:
+		# Scenery and passers-by must not cover the lines of a speaker.
+		_speech = Node2D.new()
+		_speech.z_index = 65
+		var unlit := CanvasItemMaterial.new()
+		unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_speech.material = unlit
+		_speech.draw.connect(_draw_bubble)
+		add_child(_speech)
+	if _speech != null:
+		_speech.visible = not text.is_empty()
+		_speech.queue_redraw()
 
 ## Walks through the points; on arrival may fall asleep (go indoors).
 func walk_path(points: Array, sleep_after: bool = false) -> void:
 	_path = points.duplicate()
+	_needs_route = false
 	sleep_on_arrival = sleep_after
 	_wake()
-	if visual != null:
+	if visual != null and not attending:
 		visual.set_moving(true)
+
+## Keep the authored street corners, but go around houses, trees and water
+## between them. Escort encounters supply their own path to walk_path().
+func follow_streets(points: Array, sleep_after: bool = false) -> void:
+	walk_path(points, sleep_after)
+	_needs_route = true
+
+func _plan_route() -> bool:
+	var map := get_world_2d().navigation_map
+	# A region can be rebuilt in the same frame as the walk order. Until the
+	# new mesh is registered, the map can still belong to the previous island.
+	var region: NavigationRegion2D = get_parent().world.navigation
+	if NavigationServer2D.map_get_iteration_id(map) == 0 or NavigationServer2D.map_get_closest_point_owner(map, global_position) != region.get_rid():
+		return false
+	var from := global_position
+	var route: Array = []
+	for destination in _path:
+		var leg := NavigationServer2D.map_get_path(map, from, destination, true)
+		if leg.is_empty():
+			stop_walking()
+			return false
+		for point in leg:
+			if not point.is_equal_approx(from):
+				route.append(point)
+				from = point
+	_path = route if not route.is_empty() else [global_position]
+	_needs_route = false
+	return true
+
+func attend(value: bool, toward: Vector2) -> void:
+	if visual != null:
+		if value:
+			visual.set_direction_vector(toward - global_position)
+		if value != attending:
+			visual.set_moving(_idle_moving or (not value and is_walking()))
+	attending = value
 
 func stop_walking() -> void:
 	_path.clear()
+	_needs_route = false
+	sleep_on_arrival = false
 	if visual != null:
 		visual.set_direction_vector(Vector2.DOWN)
 		visual.set_moving(_idle_moving)
@@ -81,6 +139,12 @@ func is_walking() -> bool:
 
 func set_asleep(value: bool) -> void:
 	asleep = value
+	if value:
+		stop_walking()
+		attending = false
+		say("", 0.0)
+	if _shadow != null:
+		_shadow.visible = not value
 	if visual != null:
 		visual.visible = not value
 	queue_redraw()
@@ -102,20 +166,25 @@ func _process(delta: float) -> void:
 	if bubble_time > 0.0:
 		bubble_time -= delta
 		if bubble_time <= 0.0:
-			bubble_text = ""
-		queue_redraw()
+			say("", 0.0)
+		elif _speech != null:
+			_speech.queue_redraw()
 	if asleep:
 		queue_redraw()
-	if not _path.is_empty():
+		return
+	if attending or _path.is_empty() or (_needs_route and not _plan_route()):
+		return
+	# Consume the distance left in the frame, even on paths with many corners.
+	var step := walk_speed * delta
+	while step > 0.0 and not _path.is_empty():
 		var target: Vector2 = _path[0]
-		var step := walk_speed * delta
 		var to := target - global_position
 		if to.length() <= step:
 			global_position = target
+			step -= to.length()
 			_path.pop_front()
 			if _path.is_empty():
 				if visual != null:
-					visual.set_direction_vector(Vector2.DOWN)
 					visual.set_moving(_idle_moving)
 				if sleep_on_arrival:
 					set_asleep(true)
@@ -123,6 +192,7 @@ func _process(delta: float) -> void:
 			global_position += to.normalized() * step
 			if visual != null:
 				visual.set_direction_vector(to)
+			break
 
 func _draw() -> void:
 	if asleep:
@@ -131,14 +201,12 @@ func _draw() -> void:
 		for i in 2:
 			var rise := fmod(_life_clock * 0.6 + i * 0.5, 1.0)
 			draw_string(font, Vector2(4 + i * 4 + rise * 4, -14 - rise * 12), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.px(8 + i * 2), Color(0.85, 0.9, 1.0, 1.0 - rise))
-	if not bubble_text.is_empty():
-		_draw_bubble()
 	if not marker.is_empty():
 		# Gentle bob so the marker catches the eye.
 		var bob := roundf(sin(_marker_time * 4.0) * 1.5)
-		WorldArt.draw_prop(self, "props/marker_%s.png" % marker, false, Vector2(0, -30 + bob))
+		WorldArt.draw_prop(self, "props/marker_%s.png" % marker, false, Vector2(0, -marker_height + bob))
 		draw_set_transform(Vector2.ZERO)
-	if visual != null:
+	if visual != null or asleep:
 		return
 	draw_rect(Rect2(-7, 5, 14, 4), Color(0.10, 0.12, 0.15, 0.4))
 	draw_rect(Rect2(-5, -2, 10, 10), outfit_color)
@@ -146,15 +214,36 @@ func _draw() -> void:
 	draw_rect(Rect2(-5, -11, 10, 4), Color(0.77, 0.78, 0.80))
 
 func _draw_bubble() -> void:
-	var font := UiFont.font()
-	var font_size := UiFont.px(8)
-	var width := minf(124.0, font.get_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 8.0)
-	var lines := font.get_multiline_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, width - 8.0, font_size)
-	var height := lines.y + 4.0
-	var top := -44.0 - height if marker.is_empty() else -58.0 - height
-	var box := Rect2(-width * 0.5, top, width, height)
+	if bubble_text.is_empty():
+		return
+	# Keep lettering legible on both camera settings. Move the bubble to
+	# the side when it would overlap notifications along the top edge.
+	var canvas := get_global_transform_with_canvas()
+	var zoom := canvas.get_scale().x
+	var view := get_viewport_rect().size
+	if not Rect2(Vector2.ZERO, view).has_point(canvas.origin):
+		return
+	var width := minf(155.0, ceilf(SPEECH_FONT.get_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 12.0)
+	var height := SPEECH_FONT.get_multiline_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, width - 12.0, 11).y + 6.0
+	var above := maxf(marker_height + (18.0 if not marker.is_empty() else 3.0), 54.0 if attending else 44.0)
+	var box := Rect2(-width * 0.5, -above * zoom - height, width, height)
+	var pointer := PackedVector2Array([Vector2(-4, box.end.y), Vector2(4, box.end.y), Vector2(0, box.end.y + 5)])
+	if canvas.origin.y + box.position.y < 60.0:
+		var side := -1.0 if canvas.origin.x < view.x * 0.5 else 1.0
+		if minf(canvas.origin.x, view.x - canvas.origin.x) < width + 36:
+			side *= -1.0
+		var edge := side * (14.0 * zoom + 6)
+		var y := maxf(-18.0 * zoom, 66.0 + height * 0.5 - canvas.origin.y)
+		box.position = Vector2(edge if side > 0 else edge - width, y - height * 0.5)
+		pointer = PackedVector2Array([Vector2(edge, y - 4), Vector2(edge, y + 4), Vector2(edge - side * 5, y)])
+	else:
+		box.position.x = clampf(canvas.origin.x - width * 0.5, 5, view.x - width - 5) - canvas.origin.x
 	var fade := clampf(bubble_time / 0.4, 0.0, 1.0)
-	draw_rect(box.grow(1), Color(0.15, 0.1, 0.06, 0.9 * fade))
-	draw_rect(box, Color(1.0, 0.97, 0.9, 0.95 * fade))
-	draw_colored_polygon(PackedVector2Array([Vector2(-3, box.end.y), Vector2(3, box.end.y), Vector2(0, box.end.y + 4)]), Color(1.0, 0.97, 0.9, 0.95 * fade))
-	draw_multiline_string(font, box.position + Vector2(4, font_size), bubble_text, HORIZONTAL_ALIGNMENT_LEFT, width - 8.0, font_size, -1, Color(0.2, 0.13, 0.08, fade))
+	var gold := Color(UiStyle.GOLD, fade)
+	_speech.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / zoom)
+	_speech.draw_rect(box.grow(2), Color(0.03, 0.04, 0.10, 0.5 * fade))
+	_speech.draw_rect(box.grow(1), gold)
+	_speech.draw_rect(box, Color(0.06, 0.10, 0.17, 0.95 * fade))
+	_speech.draw_colored_polygon(pointer, gold)
+	_speech.draw_multiline_string(SPEECH_FONT, box.position + Vector2(6, 3 + SPEECH_FONT.get_ascent(11)), bubble_text, HORIZONTAL_ALIGNMENT_CENTER, width - 12.0, 11, -1, Color(UiStyle.TEXT, fade))
+	_speech.draw_set_transform(Vector2.ZERO)

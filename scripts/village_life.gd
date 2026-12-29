@@ -3,7 +3,7 @@ class_name VillageLife
 
 ## Daily life in the village (data/routines.json):
 ##   morning — villagers leave their homes and go to work;
-##   day     — at work (their spots from regions.json);
+##   day     — rounds between workplaces and errands, with breaks for callers;
 ##   evening — they gather on the square and swap rumors in speech bubbles;
 ##   night   — indoors asleep ("z z" over the door, still answer a knock);
 ##             a guard walks the lamps instead.
@@ -26,6 +26,9 @@ var _greeted: Dictionary = {}
 var _patrol_index: int = 0
 var _clock: float = 0.0
 var _last_greet: float = -999.0
+var _residents: Array[WorldNpc] = []
+var _last_speaker := ""
+var _watch_wait := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -84,25 +87,52 @@ func spot(npc_id: String, for_phase: String) -> Vector2:
 			return SkywardGame._vec(routine.get("home", [0, 0]))
 	return work_spot(npc_id)
 
-## Along the village lane, so nobody cuts through a house.
+## Prefer the town's main lane for long trips between districts. WorldNpc
+## plans each leg on the walkable mesh, including the last few steps.
 func route(from: Vector2, to: Vector2) -> Array:
 	var lane := float(data.get("lane_y", 630))
-	if absf(from.y - to.y) < 20.0:
+	if absf(from.y - to.y) < 20.0 or absf(from.x - to.x) < 70.0:
 		return [to]
 	return [Vector2(from.x, lane), Vector2(to.x, lane), to]
+
+func _assign(npc: WorldNpc, job: Dictionary) -> void:
+	# The Haven already gives some residents a walk in regions.json.
+	# Reuse it instead of creating two competing movement controllers.
+	var walker: NpcWander
+	for child in npc.get_children():
+		if child is NpcWander:
+			walker = child
+			break
+	if walker == null:
+		walker = NpcWander.new()
+		walker.setup(game, npc, [])
+		npc.add_child(walker)
+	walker.assign(self, job)
 
 ## Called when the village is (re)built: everyone is where they should be.
 func on_region_ready() -> void:
 	phase = ""
 	_greeted.clear()
+	_residents.clear()
+	_chatter_clock = 2.5
+	_last_greet = -999.0
+	if is_instance_valid(guard):
+		guard.queue_free()
 	guard = null
 	if game.current_region != region():
 		return
 	phase = phase_now()
+	var jobs: Dictionary = data.get("jobs", {})
+	for node in game.get_children():
+		if not node is WorldNpc or node.is_companion or node.is_queued_for_deletion():
+			continue
+		if jobs.has(node.npc_id) or data["npcs"].has(node.npc_id):
+			_residents.append(node)
+			_assign(node, jobs.get(node.npc_id, {}))
 	_place_all(false)
 
 func _process(delta: float) -> void:
-	if game == null or game.day_night == null or game.current_region != region() or get_tree().paused:
+	if game == null or game.day_night == null or game.current_region != region() or get_tree().paused or game.hud.dialogue_visible:
 		return
 	_clock += delta
 	var now := phase_now()
@@ -110,17 +140,24 @@ func _process(delta: float) -> void:
 		phase = now
 		_place_all(true)
 	_update_guard()
-	_chatter(delta)
+	if is_instance_valid(guard) and not guard.is_walking():
+		_watch_wait = maxf(0.0, _watch_wait - delta)
 	_greet()
+	_chatter(delta)
 
 func _place_all(walk: bool) -> void:
-	for npc in villagers():
-		var target := spot(npc.npc_id, phase)
+	for npc in _residents:
+		# A recruit may already have left their post for the hero's party.
+		if not is_instance_valid(npc) or npc.is_queued_for_deletion():
+			continue
+		var has_home: bool = data["npcs"].has(npc.npc_id)
+		var target := spot(npc.npc_id, phase) if has_home else work_spot(npc.npc_id)
 		if target == Vector2.ZERO:
 			continue
-		var sleep := phase == "night"
+		var sleep := has_home and phase == "night"
+		npc.say("", 0.0)
 		if walk:
-			npc.walk_path(route(npc.global_position, target), sleep)
+			npc.follow_streets(route(npc.global_position, target), sleep)
 		else:
 			npc.stop_walking()
 			npc.global_position = target
@@ -137,21 +174,25 @@ func _update_guard() -> void:
 			return
 		guard = NPC_SCRIPT.new() as WorldNpc
 		guard.npc_id = str(info.get("id", "guard"))
+		guard.look_id = "guard"
 		guard.display_name = str(info.get("name", "Стражник"))
 		guard.outfit_color = Color(0.4, 0.45, 0.6)
 		guard.walk_speed = 26.0
 		game.add_child(guard)
 		guard.global_position = SkywardGame._vec(patrol[0])
+		_assign(guard, {"item": "resin_torch", "sprite": info.get("sprite", "guard")})
+		_watch_wait = 0.0
 		guard.interacted.connect(func(_source: Node2D) -> void: _guard_talk())
 		_patrol_index = 0
 	elif not on_duty and alive:
 		guard.queue_free()
 		guard = null
 		return
-	if on_duty and guard != null and not guard.is_walking():
+	if on_duty and guard != null and not guard.is_walking() and _watch_wait <= 0.0:
 		var patrol: Array = data.get("guard", {}).get("patrol", [])
 		_patrol_index = (_patrol_index + 1) % patrol.size()
-		guard.walk_path([SkywardGame._vec(patrol[_patrol_index])])
+		guard.follow_streets([SkywardGame._vec(patrol[_patrol_index])])
+		_watch_wait = rng.randf_range(0.8, 1.8)
 
 func _guard_talk() -> void:
 	var lines: Array = data.get("guard_lines", ["Всё спокойно."])
@@ -188,17 +229,38 @@ func rumor() -> String:
 	return StoryText.format(str(lines[rng.randi_range(0, lines.size() - 1)])) if not lines.is_empty() else ""
 
 func _chatter(delta: float) -> void:
-	if phase != "evening":
+	if phase == "night":
 		return
 	_chatter_clock -= delta
 	if _chatter_clock > 0.0:
 		return
-	_chatter_clock = rng.randf_range(4.5, 8.0)
-	var idle := villagers().filter(func(n: WorldNpc) -> bool: return not n.is_walking() and n.bubble_text.is_empty())
+	var evening := phase == "evening"
+	var idle: Array[WorldNpc] = []
+	var jobs: Dictionary = data.get("jobs", {})
+	for resident in _residents:
+		if not is_instance_valid(resident) or resident.is_queued_for_deletion() or resident.is_walking() or resident.attending:
+			continue
+		if evening:
+			if data["npcs"].has(resident.npc_id):
+				idle.append(resident)
+		elif jobs.get(resident.npc_id, {}).has("lines") and resident.global_position.distance_to(game.player.global_position) < 245:
+			idle.append(resident)
 	if idle.is_empty():
+		_chatter_clock = 1.0
 		return
+	_chatter_clock = rng.randf_range(5.5, 8.0) if evening else rng.randf_range(8.5, 14.0)
+	if idle.size() > 1:
+		idle = idle.filter(func(n: WorldNpc) -> bool: return n.npc_id != _last_speaker)
 	var speaker: WorldNpc = idle[rng.randi_range(0, idle.size() - 1)]
-	speaker.say(rumor(), 5.0)
+	_last_speaker = speaker.npc_id
+	if evening:
+		for listener in idle:
+			if listener != speaker and listener.visual != null:
+				listener.visual.set_direction_vector(speaker.global_position - listener.global_position)
+		speaker.say(rumor(), 5.0)
+	else:
+		var lines: Array = jobs[speaker.npc_id]["lines"]
+		speaker.say(StoryText.format(str(lines[rng.randi_range(0, lines.size() - 1)])), 3.2)
 
 func _greet() -> void:
 	var hero := game.player.global_position
@@ -206,8 +268,8 @@ func _greet() -> void:
 	# One greeting at a time, not a chorus.
 	if lines.is_empty() or _clock - _last_greet < 6.0:
 		return
-	for npc in villagers():
-		if npc.asleep or npc.is_walking() or not npc.bubble_text.is_empty():
+	for npc in [guard] if phase == "night" else _residents:
+		if not is_instance_valid(npc) or npc.is_queued_for_deletion() or npc.asleep or not npc.bubble_text.is_empty():
 			continue
 		if npc.global_position.distance_to(hero) > 46.0:
 			continue
@@ -217,5 +279,6 @@ func _greet() -> void:
 			continue
 		_greeted[npc.npc_id] = now
 		_last_greet = now
+		_chatter_clock = maxf(4.0, _chatter_clock)
 		npc.say(StoryText.format(str(lines[rng.randi_range(0, lines.size() - 1)])), 3.0)
 		return
