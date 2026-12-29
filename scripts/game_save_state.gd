@@ -175,6 +175,7 @@ static func apply(game: SkywardGame, data: Dictionary) -> bool:
 	if game.hud.talent_visible:
 		game.hud.hide_talent_choices()
 	player.global_position = saved_position
+	game._place_companion()
 	_restore_world_actors(game, world_data)
 	game.defeated_enemies = maxi(0, int(world_data.get("defeated", 0)))
 	var spell_id: String = str(data.get("magic", "fireball"))

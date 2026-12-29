@@ -44,6 +44,9 @@ func _run() -> void:
 			forge_count += 1
 	if forge_count != 1:
 		return _fail("the second smithy is a quest reward")
+	for lake in [Vector2(330, 260), Vector2(1715, 235)]:
+		if game.world.safe_village_position(lake, feet) != lake:
+			return _fail("unchanged lakes must not trigger village migration")
 	var save := game.make_save_snapshot()
 	var blocked := Vector2(920, 510)
 	save.player.position = [blocked.x, blocked.y]

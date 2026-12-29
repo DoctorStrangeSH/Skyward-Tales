@@ -28,6 +28,7 @@ func _ready() -> void:
 func configure_region(new_region_id: String) -> void:
 	region_id = RegionCatalog.resolve(new_region_id)
 	_wall_rects.clear()
+	_scenery_rects.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -79,7 +80,7 @@ func _build() -> void:
 		var tree := _add_sprite(tree_file, pos + Vector2(0, 10), 5.0, tree_scale)
 		if tree != null:
 			tree.set_meta("season_tree", [tree_file, variant, pos])
-		_add_wall(pos + Vector2(0.0, 5.0), Vector2(10.0, 11.0))
+		_add_wall(pos + Vector2(0.0, 5.0), Vector2(10.0, 11.0), true)
 	for prop in terrain.get("props", []):
 		# On the initial scene load the world is ready before the director.
 		if not allows.is_valid() and prop.has("requires_state"):
@@ -694,7 +695,9 @@ func _create_world_collisions() -> void:
 		_add_wall(Vector2(size.x - margin * 0.5, size.y * 0.5), Vector2(margin, size.y))
 	var walled := RegionCatalog.is_underground(RegionCatalog.style(region_id))
 	for blocker in terrain.get("blockers", []):
-		var wall := _add_wall(_vec(blocker.get("center")), _vec(blocker.get("size"), Vector2(16, 16)))
+		var center := _vec(blocker.get("center"))
+		var extent := _vec(blocker.get("size"), Vector2(16, 16))
+		var wall := _add_wall(center, extent, true)
 		# Walls of halls and tunnels stop blades (scripts/hero_combat.gd);
 		# posts, fences and ponds outdoors do not.
 		if walled:
@@ -774,24 +777,28 @@ static func _near_trail(trails: Array, at: Vector2, distance: float) -> bool:
 				return true
 	return false
 
+## Only scenery can trigger relocation. Shorelines, water and map limits
+## are checked when choosing a landing, but never move the saved point.
+var _scenery_rects: Array[Rect2] = []
+
 ## Old saves can place the hero inside a relocated cottage or a tree. The
 ## navigation map isn't synchronised until the next physics frame, so check
 ## the static footprints used to build it. Preserve valid positions exactly.
 func safe_village_position(saved: Vector2, collider: CollisionShape2D) -> Vector2:
 	var feet := collider.shape.get_rect()
 	feet.position += collider.position
-	var clear := func(at: Vector2) -> bool:
+	var clear := func(at: Vector2, obstacles: Array[Rect2]) -> bool:
 		var footprint := Rect2(at + feet.position, feet.size)
-		for wall in _wall_rects:
+		for wall in obstacles:
 			if wall.intersects(footprint):
 				return false
 		return true
-	if clear.call(saved):
+	if clear.call(saved, _scenery_rects):
 		return saved
 	for distance in range(4, 97, 4):
 		for direction in [Vector2.DOWN, Vector2.UP, Vector2.LEFT, Vector2.RIGHT]:
 			var candidate: Vector2 = saved + direction * distance
-			if clear.call(candidate):
+			if clear.call(candidate, _wall_rects):
 				return candidate
 	return GameSaveState.DEFAULT_PLAYER_POSITION
 
@@ -817,8 +824,13 @@ func _bake_navigation() -> void:
 	navigation.navigation_polygon = polygon
 	add_child(navigation)
 
-func _add_wall(center: Vector2, size: Vector2) -> StaticBody2D:
-	_wall_rects.append(Rect2(center - size * 0.5, size))
+func _add_wall(center: Vector2, size: Vector2, scenery: bool = false) -> StaticBody2D:
+	var rect := Rect2(center - size * 0.5, size)
+	_wall_rects.append(rect)
+	if scenery and region_id == "greenreach":
+		# The eastern pond has a single authored blocker, not water strips.
+		if not terrain.get("ponds", []).any(func(p: Dictionary) -> bool: return _pond_box(p) == rect):
+			_scenery_rects.append(rect)
 	var body := StaticBody2D.new()
 	body.collision_layer = COLLISION_WORLD
 	body.collision_mask = 0
