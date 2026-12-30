@@ -515,6 +515,10 @@ func _ready() -> void:
 	hud.menu_tab_requested.connect(func(tab_id: String) -> void: input_handler.open_tab(tab_id))
 	hud.tab_provider = input_handler.current_tab
 	hud.skills_view.combos = combos
+	hud.skills_view.trait_requested.connect(func(tier: int, path: String) -> void:
+		if player.choose_trait(tier, path):
+			hud.refresh_skill_tree(player)
+			request_autosave())
 	hud.dialogue_choice_selected.connect(_on_dialogue_choice_selected)
 	hud.world_map_view.travel_requested.connect(fast_travel)
 
@@ -536,16 +540,8 @@ func _ready() -> void:
 		get_tree().remove_meta("skyward_new_hero")
 		difficulty = Difficulty.default_level()
 		lowest_difficulty = difficulty
+		player.open_calling(str(hero.get("calling", "blade")))
 		start_new_story(str(hero.get("name", "")), str(hero.get("gender", "m")))
-		# Only the weapon at first: skills are learned from trainers.
-		player.skills_need_learning = true
-		player.learned_skills = {}
-		player.skill_slots = ["", "", "", ""]
-		# A new adventure starts with a sword and a plank shield; magic comes later.
-		player.add_item("traveler_sword")
-		player.equip_item("traveler_sword")
-		player.add_item("wooden_shield")
-		player.equip_item("wooden_shield")
 	else:
 		hud.show_message("Добро пожаловать в Skyward Tales! Найдите старейшину.", 5.0)
 		hud.show_tip("controls", "Совет: Esc — пауза, там же управление и настройки.", 6.0)
@@ -1902,7 +1898,10 @@ func _on_level_up(new_level: int) -> void:
 	# No pause: each level gives a skill point to spend in the tree (T).
 	Vfx.level_up(self, player.global_position)
 	if hud != null and not game_over:
-		hud.show_message("НОВЫЙ УРОВЕНЬ: %d! +1 очко навыков%s." % [new_level, " и ★ звезда мастерства (T)" if new_level > MasteryStars.FROM_LEVEL else ""], 3.0)
+		var reward := "  ·  Выберите черту в «Пути» [T]" if new_level in PlayerCharacter.Calling.MILESTONES else ""
+		if new_level > MasteryStars.FROM_LEVEL:
+			reward = "  ·  +1 звезда мастерства [T]"
+		hud.show_message("Уровень %d   +1 очко навыков%s" % [new_level, reward], 4.0)
 		hud.show_tip("skill_tree", "Совет: T — дерево навыков. Там тратятся очки и Печати Неба.", 6.0)
 		_refresh_hud()
 
@@ -1913,6 +1912,7 @@ func learn_skill(skill_id: String) -> bool:
 		hud.show_message(reason, 2.5)
 		return false
 	SkillTree.learn(player, skill_id)
+	request_autosave()
 	hud.show_message("Изучено: " + str(SkillTree.definitions()[skill_id].get("name", skill_id)), 2.5)
 	hud.refresh_skill_tree(player)
 	_refresh_hud()

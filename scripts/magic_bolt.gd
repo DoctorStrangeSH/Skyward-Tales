@@ -17,6 +17,7 @@ var chain_targets: int = 0
 var chain_radius: float = 0.0
 var chain_damage_factor: float = 0.65
 var visual: DirectionalSprite
+var _travel := 0.0
 ## Skill-tree ultimates: fire explosion radius, extra frost pierces.
 var explode_radius: float = 0.0
 var pierce_left: int = 0
@@ -26,6 +27,7 @@ var _already_hit: Array[Node2D] = []
 var shooter: Node2D = null
 
 func _ready() -> void:
+	z_index = 20
 	body_entered.connect(_on_body_entered)
 	visual = DIRECTIONAL_SPRITE_SCRIPT.new() as DirectionalSprite
 	visual.name = "DirectionalVisual"
@@ -65,9 +67,30 @@ func configure_burning(damage_per_tick: int, duration: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
+	_travel += speed * delta
+	queue_redraw()
 	lifetime -= delta
 	if lifetime <= 0.0:
 		queue_free()
+
+func _draw() -> void:
+	# The existing painted sheet stays in front of this short elemental wake.
+	var colors: Array = Vfx.SPELL_COLORS.get(spell_id, Vfx.SPELL_COLORS["fireball"])
+	var origin := Vector2.UP * 8.0
+	var normal := direction.orthogonal()
+	var extent := minf(30.0, _travel)
+	if extent < 1.0 or direction.is_zero_approx():
+		return
+	draw_circle(origin, 10.0, Color(colors[1], 0.23))
+	draw_circle(origin, 7.0, Color(colors[0], 0.28))
+	for side: int in [-1, 1]:
+		var points := PackedVector2Array()
+		for i in 8:
+			var t := float(i) / 7.0
+			var offset := cos((_travel - extent * t) / 4.0) * t * 3.0
+			points.append(origin - direction * t * extent + normal * side * (2.5 + offset))
+		draw_polyline(points, Color(colors[1], 0.4), 2.6, true)
+		draw_polyline(points, Color(colors[0], 0.75), 0.8, true)
 
 func _on_body_entered(body: Node2D) -> void:
 	if body in _already_hit:
@@ -156,13 +179,28 @@ func _apply_chain_lightning(first_target: Node2D) -> void:
 		origin = destination
 
 func _spawn_lightning_flash(from_point: Vector2, to_point: Vector2) -> void:
+	var direction_to_foe := from_point.direction_to(to_point)
+	var span := from_point.distance_to(to_point)
+	if span < 1.0:
+		return
 	var flash := Line2D.new()
-	flash.width = 2.0
-	flash.default_color = Color(0.77, 0.87, 1.0, 0.9)
-	flash.add_point(from_point)
-	flash.add_point((from_point + to_point) * 0.5 + Vector2(0, -4))
-	flash.add_point(to_point)
+	flash.width = 4.5
+	flash.z_index = 21
+	flash.default_color = Color("a58aff8c")
+	flash.antialiased = true
+	var segments := maxi(2, ceili(span / 7.0))
+	for i in segments + 1:
+		var t := float(i) / segments
+		var offset := sin(i * 2.48) * 5.0 * sin(t * PI)
+		flash.add_point(from_point.lerp(to_point, t) + direction_to_foe.orthogonal() * offset + Vector2.UP * 9.0)
+	var core := Line2D.new()
+	core.width = 1.6
+	core.points = flash.points
+	core.default_color = Color("e2faff")
+	core.antialiased = true
+	flash.add_child(core)
 	flash.top_level = true
 	get_parent().add_child(flash)
-	var timer := get_tree().create_timer(0.14, false)
-	timer.timeout.connect(flash.queue_free)
+	var tween := flash.create_tween()
+	tween.tween_property(flash, "modulate:a", 0.0, 0.2)
+	tween.tween_callback(flash.queue_free)

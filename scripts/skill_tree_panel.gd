@@ -1,9 +1,24 @@
 extends PanelContainer
 class_name SkillTreePanel
 
-## Skill tree window (T): four branch columns, tiers top to bottom.
+## The hero's path, learnable talent branches, and elemental codex.
+const Calling := preload("res://scripts/calling.gd")
+const Trim := preload("res://scripts/hud_trim.gd")
+const ICONS := {
+	"fire_power": "skill_fireball", "lingering_flame": "skill_imbue", "kindling": "skill_fire_wave",
+	"frost_lore": "skill_frostbolt", "deep_chill": "skill_crystal_totem", "frost_armor": "skill_ice_wall",
+	"storm_focus": "skill_ball_lightning", "arc_reach": "skill_chain_lightning", "overcharge": "skill_shockwave",
+	"vitality": "health_potion", "mana_well": "mana_potion", "arcane_power": "skill_ball_lightning",
+	"swift_cast": "skill_book", "second_wind": "wind_rune", "light_step": "skill_fleet",
+	"herbalist": "healroot", "treasure_hunter": "skill_treasure_sense",
+	"blade_mastery": "skill_slash", "keen_edge": "skill_keen_eye", "whirl_master": "skill_blade_wave",
+	"executioner": "skill_lifeblood", "cleave": "skill_shockwave", "static_blade": "skill_chain_lightning",
+	"iron_skin": "skill_toughness", "battle_rhythm": "skill_war_cry", "bloodthirst": "skill_lifeblood",
+	"counter": "guard_shield", "stone_stance": "skill_steady_hand", "reflect": "skill_guardian_oath",
+}
 
 signal learn_requested(skill_id: String)
+signal trait_requested(tier: int, path: String)
 signal reset_requested
 signal keystone_requested
 
@@ -21,79 +36,85 @@ var group: String = "warrior"
 var group_bar: HBoxContainer
 var _player: PlayerCharacter
 
+var trait_buttons := {}
+var _portrait: TextureRect
+var _identity: Label
+var _tabs := {}
+
 func _ready() -> void:
-	position = Vector2(20, 18)
-	custom_minimum_size = Vector2(600, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.05, 0.1, 0.97)
-	style.border_color = Color(0.93, 0.78, 0.47, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", UiStyle.panel(false))
+	add_theme_stylebox_override("panel", UiStyle.panel(false, 9))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	add_child(box)
-	var title := _label("ДЕРЕВО НАВЫКОВ  [T — закрыть]", 14, Color(1.0, 0.87, 0.57))
-	box.add_child(title)
-	header = _label("", 10, Color(0.9, 0.92, 1.0))
-	box.add_child(header)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	box.add_child(row)
+	_portrait = UiStyle.icon("", 30)
+	_portrait.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	row.add_child(_portrait)
+	_identity = Trim.label("", 14, UiStyle.TITLE)
+	_identity.size_flags_horizontal = SIZE_EXPAND_FILL
+	_identity.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(_identity)
+	header = Trim.label("", 12, UiStyle.TEAL)
+	row.add_child(header)
 	group_bar = HBoxContainer.new()
 	group_bar.add_theme_constant_override("separation", 4)
 	box.add_child(group_bar)
+	_tab("path", "Путь")
 	for entry in SkillTree.GROUPS:
-		var tab := Button.new()
-		tab.text = str(entry["name"])
-		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(90, 20)
-		tab.add_theme_font_size_override("font_size", UiFont.px(10))
-		tab.focus_mode = Control.FOCUS_NONE
-		UiStyle.small_toggle(tab)
-		var group_id := str(entry["id"])
-		tab.pressed.connect(func() -> void: show_group(group_id))
-		group_bar.add_child(tab)
-	var combo_tab := Button.new()
-	combo_tab.text = "Комбинации"
-	combo_tab.toggle_mode = true
-	combo_tab.custom_minimum_size = Vector2(100, 20)
-	combo_tab.add_theme_font_size_override("font_size", UiFont.px(10))
-	combo_tab.focus_mode = Control.FOCUS_NONE
-	UiStyle.small_toggle(combo_tab)
-	combo_tab.pressed.connect(func() -> void: show_group("combos"))
-	group_bar.add_child(combo_tab)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	group_bar.add_child(spacer)
-	reset_button = Button.new()
-	reset_button.custom_minimum_size = Vector2(170, 20)
-	reset_button.add_theme_font_size_override("font_size", UiFont.px(9))
-	reset_button.focus_mode = Control.FOCUS_NONE
+		_tab(entry.id, entry.name)
+	_tab("combos", "Комбинации")
+	reset_button = _button(10)
+	reset_button.custom_minimum_size = Vector2(158, 21)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
-	reset_button.mouse_entered.connect(func() -> void: detail.text = "Сброс навыков и ключевых талантов: нужна Книга забвения (первая победа над легендой ночи, чемпионы 10-го и 20-го этажей Башни, 14 печатей испытаний у входа в Башню, Хранитель Бездны). Очки и Печати Неба вернутся.")
+	_explain(reset_button, "Книга забвения сбрасывает навыки и ключевые таланты. Очки и Печати Неба вернутся.\nКнигу дают за первую легенду ночи, за победы в Башне или в обмен на 14 печатей испытаний.")
 	group_bar.add_child(reset_button)
-	# Key talents (levels 5/10/15): what was chosen and a button for a choice due.
+	columns = HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 7)
+	columns.custom_minimum_size.y = 193
+	box.add_child(columns)
+	detail = Trim.label("", 11, UiStyle.TEXT)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.custom_minimum_size.y = 27
+	detail.max_lines_visible = 2
+	box.add_child(detail)
 	var keystone_row := HBoxContainer.new()
-	keystone_row.add_theme_constant_override("separation", 8)
+	keystone_row.add_theme_constant_override("separation", 6)
 	box.add_child(keystone_row)
-	keystone_line = _label("", 9, Color(1.0, 0.82, 0.5))
-	keystone_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keystone_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keystone_line = Trim.label("", 10, UiStyle.GOLD)
+	keystone_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	keystone_line.max_lines_visible = 2
+	keystone_line.size_flags_horizontal = SIZE_EXPAND_FILL
+	keystone_line.mouse_filter = MOUSE_FILTER_PASS
 	keystone_row.add_child(keystone_line)
-	keystone_button = Button.new()
-	keystone_button.custom_minimum_size = Vector2(170, 20)
-	keystone_button.add_theme_font_size_override("font_size", UiFont.px(9))
-	keystone_button.focus_mode = Control.FOCUS_NONE
+	keystone_button = _button(11)
+	keystone_button.custom_minimum_size = Vector2(159, 22)
 	keystone_button.pressed.connect(func() -> void: keystone_requested.emit())
 	keystone_row.add_child(keystone_button)
-	columns = HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 6)
-	box.add_child(columns)
-	detail = _label("Наведите на навык, чтобы прочитать описание.", 9, Color(0.82, 0.86, 0.92))
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.custom_minimum_size = Vector2(580, 26)
-	box.add_child(detail)
 	visible = false
+
+func _button(px: int) -> Button:
+	var button := Button.new()
+	button.add_theme_font_override("font", Trim.FONT)
+	button.add_theme_font_size_override("font_size", px)
+	UiStyle.small_toggle(button)
+	return button
+
+func _tab(id: String, title: String) -> void:
+	var tab := _button(12)
+	tab.text = title
+	tab.toggle_mode = true
+	tab.custom_minimum_size.y = 21
+	tab.size_flags_horizontal = SIZE_EXPAND_FILL
+	tab.pressed.connect(show_group.bind(id))
+	group_bar.add_child(tab)
+	_tabs[id] = tab
+
+func _explain(button: Button, text: String) -> void:
+	button.mouse_entered.connect(func() -> void: detail.text = text)
+	button.focus_entered.connect(func() -> void: detail.text = text)
 
 func arena_stars(player: PlayerCharacter) -> int:
 	var arena := player.get_parent()
@@ -106,16 +127,22 @@ func show_group(group_id: String) -> void:
 
 func populate(player: PlayerCharacter) -> void:
 	_player = player
-	for index in SkillTree.GROUPS.size():
-		(group_bar.get_child(index) as Button).button_pressed = str(SkillTree.GROUPS[index]["id"]) == group
-	(group_bar.get_child(SkillTree.GROUPS.size()) as Button).button_pressed = group == "combos"
-	reset_button.text = "Сброс: книга (%d) + %d зол." % [SkillTree.tomes(player), SkillTree.reset_cost(player)]
+	for id in _tabs:
+		_tabs[id].button_pressed = id == group
+	var pending := player.pending_traits()
+	_tabs.path.text = "Путь   +%d" % pending if pending > 0 else "Путь"
+	_tabs.path.add_theme_color_override("font_color", UiStyle.TEAL if pending > 0 else UiStyle.MUTED)
+	_portrait.texture = Calling.portrait(player.calling, player.hero_gender)
+	_identity.text = "%s   ·   %s   ·   Ур. %d" % [player.hero_name, Calling.title(player.calling), player.level]
+	header.text = "Опыт  %d / %d      Очки  %d      Печати Неба  %d" % [player.experience, player.experience_to_next, SkillTree.available_points(player), SkillTree.seals(player)]
+	reset_button.text = "Сброс   ·   книга (%d) + %d зол." % [SkillTree.tomes(player), SkillTree.reset_cost(player)]
 	reset_button.disabled = (SkillTree.spent_points(player) <= 0 and player.keystones.is_empty()) or SkillTree.tomes(player) <= 0
 	for child in columns.get_children():
 		columns.remove_child(child)
 		child.queue_free()
 	buttons.clear()
-	header.text = "Очки навыков: %d     Печати Неба: %d" % [SkillTree.available_points(player), SkillTree.seals(player)]
+	trait_buttons.clear()
+	detail.text = "Золотая рамка отмечает доступный навык. Для высшего ранга ветви нужна Печать Неба.\nНаведите на навык, чтобы узнать эффект и условия изучения."
 	var chosen: Array[String] = []
 	var tiers := Keystones.TIERS.keys()
 	tiers.sort()
@@ -126,7 +153,7 @@ func populate(player: PlayerCharacter) -> void:
 			chosen.append("%s (ур. %d)" % [Keystones.name_of(id), int(tier)])
 		elif player.level >= int(tier) and due == 0:
 			due = int(tier)
-	keystone_line.text = ("Ключевые таланты: " + ", ".join(chosen)) if not chosen.is_empty() else "Ключевые таланты: на 5, 10 и 15 уровне — один из трёх, меняет стиль боя."
+	keystone_line.text = ("Ключевые таланты: " + ", ".join(chosen)) if not chosen.is_empty() else "Ключевые таланты открываются на 5-м, 10-м и 15-м уровнях."
 	keystone_button.visible = due > 0
 	var free_stars := int(arena_stars(player))
 	var arena := player.get_parent()
@@ -136,32 +163,77 @@ func populate(player: PlayerCharacter) -> void:
 		keystone_line.text += "\n" + str(arena.stars.summary())
 	if arena != null and arena.get("joint") != null and not str(arena.joint.summary()).is_empty():
 		keystone_line.text += "\n" + str(arena.joint.summary())
-	keystone_button.text = "Выбрать ключевой талант (ур. %d)" % due
+	keystone_line.tooltip_text = keystone_line.text
+	keystone_button.text = "Ключевой талант   ·   ур. %d" % due
 	if due == 0 and free_stars > 0:
 		keystone_button.visible = true
 		keystone_button.text = "★ Звёзды мастерства: %d" % free_stars
 	if group == "combos":
 		_populate_combos()
 		return
+	if group == "path":
+		_populate_path()
+		return
 	var defs := SkillTree.definitions()
 	for branch in SkillTree.BRANCHES:
-		if str(branch.get("group", "")) != group:
+		if branch.group != group:
 			continue
-		var column := VBoxContainer.new()
-		column.custom_minimum_size = Vector2(192, 0)
-		column.add_theme_constant_override("separation", 2)
-		columns.add_child(column)
-		column.add_child(_label(str(branch["name"]), 11, branch["color"]))
-		var last_tier := 0
-		for skill_id in SkillTree.branch_skills(str(branch["id"])):
-			var definition: Dictionary = defs[skill_id]
-			var tier := int(definition.get("tier", 1))
-			if last_tier != 0 and tier != last_tier:
-				var arrow := _label("  ↓", 7, Color(0.6, 0.6, 0.7))
-				arrow.custom_minimum_size = Vector2(0, 6)
-				column.add_child(arrow)
-			last_tier = tier
-			column.add_child(_skill_button(player, skill_id, definition, branch["color"]))
+		var column := _column(branch.name, branch.color)
+		for skill_id in SkillTree.branch_skills(branch.id):
+			column.add_child(_skill_button(player, skill_id, defs[skill_id], branch.color))
+
+func _column(title: String, accent: Color) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 2)
+	columns.add_child(column)
+	var caption := Trim.label(title, 13, accent)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(caption)
+	return column
+
+func _populate_path() -> void:
+	detail.text = "На каждом из четырёх уровней выберите одну черту из трёх. Следующий выбор можно сделать в другой ветви.\nМеняйте черты бесплатно в любое время. Призвание и очки навыков сохранятся."
+	for id in Calling.IDS:
+		var path: Dictionary = Calling.PATHS[id]
+		var column := _column(path.title, path.color)
+		for tier in Calling.MILESTONES:
+			column.add_child(_trait_button(tier, id, path.color))
+
+func _trait_button(tier: int, id: String, accent: Color) -> Button:
+	var entry: Array = Calling.TRAITS[tier][id]
+	var chosen := _player.has_trait(tier, id)
+	var unlocked := _player.level >= tier
+	var button := _button(11)
+	button.custom_minimum_size.y = 42
+	button.disabled = not unlocked
+	_style_node(button, accent, chosen, unlocked and not _player.path_choices.has(str(tier)))
+	var icon := UiStyle.icon("icons/%s.png" % entry[2], 25)
+	icon.position = Vector2(6, 8)
+	icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	button.add_child(icon)
+	var title := Trim.label(entry[0], 12, accent if chosen else UiStyle.TEXT)
+	title.position = Vector2(36, 2)
+	button.add_child(title)
+	var status := Trim.label("✓" if chosen else "Ур. %d" % tier, 10, UiStyle.TEAL if chosen else UiStyle.GOLD)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	status.position = Vector2(149, 3)
+	status.size.x = 39
+	button.add_child(status)
+	var effect := Trim.label(entry[1], 10, UiStyle.MUTED)
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	effect.size = Vector2(154, 25)
+	effect.position = Vector2(36, 16)
+	button.add_child(effect)
+	if not unlocked:
+		button.modulate = Color("a4b1ce")
+	var note := "Откроется на уровне %d." % tier
+	if unlocked:
+		note = "Черта выбрана." if chosen else "Нажмите, чтобы выбрать. Заменить черту можно бесплатно."
+	_explain(button, "Ур. %d   ·   %s    —    %s\n%s" % [tier, entry[0], entry[1], note])
+	button.pressed.connect(func() -> void: trait_requested.emit(tier, id))
+	trait_buttons["%d/%s" % [tier, id]] = button
+	return button
 
 func _populate_combos() -> void:
 	var column := VBoxContainer.new()
@@ -182,45 +254,42 @@ func _skill_button(player: PlayerCharacter, skill_id: String, definition: Dictio
 	var rank := SkillTree.rank(player, skill_id)
 	var max_rank := int(definition.get("max_rank", 1))
 	var seal := bool(definition.get("seal", false))
-	var button := Button.new()
-	button.text = "%s%s  %d/%d" % ["✦ " if seal else "", str(definition.get("name", skill_id)), rank, max_rank]
+	var button := _button(11)
+	button.text = str(definition.name)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", UiFont.px(9))
-	button.custom_minimum_size = Vector2(192, 16)
+	button.icon = UiStyle.Atlas.icon("icons/%s.png" % ICONS.get(skill_id, "sky_seal"))
+	button.add_theme_constant_override("icon_max_width", 16)
+	button.add_theme_constant_override("h_separation", 5)
+	button.custom_minimum_size.y = 20 if group == "warrior" else 39
+	button.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var reason := SkillTree.block_reason(player, skill_id)
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 5
-	style.content_margin_top = 1
-	style.content_margin_bottom = 1
-	if rank >= max_rank:
-		style.bg_color = color.darkened(0.45)
-		style.border_color = color
-		style.set_border_width_all(1)
-	elif reason.is_empty():
-		style.bg_color = Color(0.16, 0.22, 0.4)
-		style.border_color = Color(1.0, 0.85, 0.4)
-		style.set_border_width_all(1)
-	else:
-		style.bg_color = Color(0.08, 0.1, 0.18)
-		style.border_color = Color(0.3, 0.34, 0.5)
-		style.set_border_width_all(1)
-	button.add_theme_stylebox_override("normal", style)
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = hover.bg_color.lightened(0.15)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_color_override("font_color", Color(1, 1, 1) if rank > 0 or reason.is_empty() else Color(0.6, 0.62, 0.7))
-	var description := str(definition.get("description", ""))
-	var status := "Можно изучить — нажмите." if reason.is_empty() else reason
-	button.mouse_entered.connect(func() -> void: detail.text = "%s — %s\n%s" % [str(definition.get("name", "")), description, status])
+	_style_node(button, color, rank > 0, reason.is_empty())
+	var counter := Trim.label("%s%d / %d" % ["✦  " if seal else "", rank, max_rank], 10, color if rank > 0 else UiStyle.MUTED)
+	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	counter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	counter.size = Vector2(48, button.custom_minimum_size.y)
+	counter.position.x = 139
+	button.add_child(counter)
+	var status := "Нажмите, чтобы изучить." if reason.is_empty() else reason
+	_explain(button, "%s   ·   %s\n%s" % [button.text, definition.description, status])
 	button.pressed.connect(func() -> void: learn_requested.emit(skill_id))
 	buttons[skill_id] = button
 	return button
 
-func _label(text: String, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", UiFont.px(size))
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+func _style_node(button: Button, accent: Color, learned: bool, available: bool) -> void:
+	var edge := UiStyle.GOLD if available else (accent if learned else UiStyle.SLOT_EDGE)
+	var fill := Color("102443") if available else UiStyle.SLOT_BG
+	if learned:
+		fill = Color("072036").lerp(accent, 0.21)
+	var box := UiStyle.inset(fill, edge, 1)
+	box.content_margin_left = 5
+	button.add_theme_stylebox_override("normal", box)
+	button.add_theme_stylebox_override("disabled", box)
+	var hover := box.duplicate() as StyleBoxFlat
+	hover.bg_color = fill.lightened(0.13)
+	hover.border_color = UiStyle.TEAL
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_color_override("font_color", UiStyle.TEXT if learned or available else UiStyle.MUTED)
+
+func _label(text: String, px: int, color: Color) -> Label:
+	return Trim.label(text, px + 2, color)

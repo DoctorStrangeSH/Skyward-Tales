@@ -5,7 +5,7 @@ const GAME_SCENE := "res://scenes/main.tscn"
 const EveningSky := preload("res://scripts/title_sky.gd")
 const Logo := preload("res://scripts/title_logo.gd")
 const MenuOption := preload("res://scripts/title_option.gd")
-const Faces := preload("res://scripts/face_atlas.gd")
+const Calling := preload("res://scripts/calling.gd")
 
 var continue_button: Button
 var menu_column: VBoxContainer
@@ -167,7 +167,7 @@ func _fill_slots(focus_slot: int = 0) -> void:
 		row.add_child(number)
 		var portrait := UiStyle.icon("ui/hud/waystone_open.png" if empty else "", 32, empty)
 		if not empty:
-			portrait.texture = Faces.get_face("hero_f" if summary["gender"] == "f" else "hero_m")
+			portrait.texture = Calling.portrait(summary["calling"], summary["gender"])
 			portrait.texture_filter = TEXTURE_FILTER_LINEAR
 		row.add_child(portrait)
 		var info := VBoxContainer.new()
@@ -266,7 +266,7 @@ func _begin_adventure(hero_name: String, gender: String) -> void:
 		SaveSystem.delete_slot(_pending_slot)
 		get_tree().set_meta("skyward_slot", _pending_slot)
 	get_tree().set_meta("skyward_continue", false)
-	get_tree().set_meta("skyward_new_hero", {"name": hero_name, "gender": gender})
+	get_tree().set_meta("skyward_new_hero", {"name": hero_name, "gender": gender, "calling": creation.calling})
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 ## Этап 18 «Новая игра+»: after either ending the hero starts the story anew

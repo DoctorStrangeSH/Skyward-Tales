@@ -67,6 +67,8 @@ static func capture(game: SkywardGame) -> Dictionary:
 			"bonus_skill_points": player.bonus_skill_points,
 			"generated_items": player.generated_items.duplicate(true), "generated_counter": player._generated_counter,
 			"hero_name": player.hero_name, "hero_gender": player.hero_gender,
+			"calling": player.calling, "signature_skill": player.signature_skill,
+			"path_choices": player.path_choices.duplicate(),
 			"learned_recipes": player.learned_recipes.duplicate(),
 			"item_marks": player.item_marks.duplicate(),
 			"bag_order": player.bag_order.duplicate()
@@ -246,6 +248,11 @@ static func _apply_player(player: PlayerCharacter, character: Dictionary) -> voi
 	player.bonus_skill_points = maxi(0, int(character.get("bonus_skill_points", 0)))
 	player.starlight_essence_used = maxi(0, int(character.get("starlight_essence_used", 0)))
 	# Saves from before character creation default to Арен.
+	# Legacy saves keep their exact equipment, lessons and available points.
+	player.calling = PlayerCharacter.Calling.valid_id(str(character.get("calling", "blade")))
+	var signature := str(character.get("signature_skill", ""))
+	player.signature_skill = signature if signature == PlayerCharacter.Calling.PATHS[player.calling].skill and player.learned_skills.has(signature) else ""
+	player.path_choices = PlayerCharacter.Calling.restored_choices(character.get("path_choices"), player.level)
 	player.set_identity(str(character.get("hero_name", "")), str(character.get("hero_gender", "m")))
 
 static func _restore_world_actors(game: SkywardGame, world_data: Dictionary) -> void:

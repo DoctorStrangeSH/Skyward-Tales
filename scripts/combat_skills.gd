@@ -5,6 +5,8 @@ class_name CombatSkills
 ## level, spells once magic awakens. Cooldowns live here; the hit logic
 ## reuses the sword helpers in main.gd (crits, lifesteal, knockback).
 
+const Trail := preload("res://scripts/weapon_trail.gd")
+
 var game: SkywardGame
 var cooldowns: Dictionary = {}
 var totals: Dictionary = {}
@@ -22,17 +24,8 @@ static func is_spell(skill_id: String) -> bool:
 	return bool(definition(skill_id).get("spell", false))
 
 ## The bar, the skill list and its drag preview should always show the same art.
-const KIT_ICONS := {
-	"fireball": "ui/hud/fireball.png",
-	"frostbolt": "ui/hud/frost_sigil.png",
-	"lunge": "icons/skyfire_blade.png",
-	"shockwave": "icons/titan_breaker.png",
-	"war_cry": "ui/status/strength.png",
-	"blade_wave": "icons/skyclaw_blade.png",
-}
-
 static func icon_path(skill_id: String) -> String:
-	return str(KIT_ICONS.get(skill_id, "icons/skill_%s.png" % skill_id))
+	return "icons/skill_%s.png" % skill_id
 
 ## Why the skill can't be used yet ("" when it can).
 func lock_reason(skill_id: String) -> String:
@@ -51,7 +44,7 @@ func lock_reason(skill_id: String) -> String:
 	if not game.player.knows(skill_id):
 		return "Не изучено"
 	var needed := int(data.get("level", 1))
-	if game.player.level < needed:
+	if game.player.level < needed and not game.player.is_signature_skill(skill_id):
 		return "Ур. %d" % needed
 	if bool(data.get("magic", false)) and not game.magic_unlocked():
 		return "Магия спит"
@@ -142,20 +135,20 @@ func _lunge(data: Dictionary) -> bool:
 	var travelled := player.global_position - start
 	game._line_hit(start, direction, maxf(travelled.length(), 24.0) + 14.0, 16.0, _damage(data), 120.0)
 	Vfx.burst(game, start.lerp(player.global_position, 0.5), [Color(1, 1, 1), Color(1.0, 0.9, 0.7), Color(1, 1, 1, 0)], 10, 50.0, 0.3)
-	game._streak(start, player.global_position, Color(1, 1, 1, 0.85), 5.0)
+	Trail.new().play(game, start, direction, maxf(travelled.length(), 24.0) + 14.0, 0.0, Trail.GOLD, 2.6)
 	GameAudio.play("dash", -3.0, 0.08)
 	return true
 
 func _shockwave(data: Dictionary) -> bool:
 	var player := game.player
-	player.visual.play_named("spin", 0.4)
+	player.visual.play_named("cast" if player.has_staff() else "spin", 0.4)
 	var stun := float(data.get("stun", 1.2)) + (1.0 if player.has_skill("unbreakable") else 0.0)
 	var hit := game._melee_hit(player.global_position, Vector2.RIGHT, float(data.get("radius", 56)), 360.0, _damage(data), 140.0)
 	for enemy in game.last_hit_enemies:
 		if is_instance_valid(enemy) and enemy.health > 0:
 			enemy.apply_slow(0.05, stun)
 	Vfx.burst(game, player.global_position + Vector2(0, 6), [Color(0.95, 0.85, 0.6), Color(0.7, 0.55, 0.35), Color(0.5, 0.4, 0.3, 0)], 22, 110.0, 0.45)
-	game._ring(player.global_position, float(data.get("radius", 56)), Color(1.0, 0.9, 0.6, 0.8))
+	game._ring(player.global_position, float(data.get("radius", 56)), Trail.SKY if player.has_staff() else Trail.GOLD)
 	game.shake(3.0 if hit > 0 else 1.5, 0.25)
 	GameAudio.play("hit", -2.0, 0.05)
 	return true
@@ -178,7 +171,7 @@ func _blade_wave(data: Dictionary) -> bool:
 	player.visual.play_named("slash1", 0.28)
 	var reach := float(data.get("reach", 130))
 	game._line_hit(player.global_position, direction, reach, float(data.get("width", 20)), _damage(data), 90.0)
-	game._streak(player.global_position + direction * 10.0, player.global_position + direction * reach, Color(0.8, 0.95, 1.0, 0.9), 8.0)
+	Trail.new().play(game, player.global_position, direction, reach, 0.0, Trail.SKY, 3.8)
 	GameAudio.play("gust", -4.0, 0.08)
 	return true
 

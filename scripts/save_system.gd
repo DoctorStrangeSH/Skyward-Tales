@@ -21,6 +21,7 @@ static func slot_summary(slot: int) -> Dictionary:
 	var world: Dictionary = data.get("world", {}) if data.get("world", {}) is Dictionary else {}
 	var flags: Variant = world.get("story_flags", {})
 	return {"slot": slot, "name": str(player.get("hero_name", "Герой")), "level": int(player.get("level", 1)), "gender": str(player.get("hero_gender", "m")),
+		"calling": str(player.get("calling", "blade")),
 		"region": str(world.get("region", "greenreach")), "saved_at": float(data.get("saved_at", 0.0)), "ng": int(world.get("ng_plus", 0)),
 		"ending": flags is Dictionary and ((flags as Dictionary).has("ending_restore") or (flags as Dictionary).has("ending_lower"))}
 

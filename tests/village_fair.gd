@@ -76,7 +76,8 @@ func _run() -> void:
 	if fair.score != 5:
 		return _fail("hits count: %d" % fair.score)
 	fair.time_left = 0.01
-	await process_frame
+	# Two headless frames can finish in less than ten milliseconds.
+	await create_timer(0.04).timeout
 	await process_frame
 	if fair.playing or fair.tokens() != 3 or fair.best != 5:
 		return _fail("5 targets → 3 tokens and a record: %d tokens" % fair.tokens())

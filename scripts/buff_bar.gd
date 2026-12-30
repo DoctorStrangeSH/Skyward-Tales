@@ -6,7 +6,7 @@ class_name BuffBar
 ## effects (blessings of the tower) show no timer. Hover-free: the name of
 ## the newest effect is written under the row.
 
-const ICONS := {"power": "strength", "attack": "strength", "armor": "shield", "defense": "shield", "speed": "haste",
+const ICONS := {"roll_power": "haste", "power": "strength", "attack": "strength", "armor": "shield", "defense": "shield", "speed": "haste",
 	"regen": "regeneration", "heal": "healing", "crit": "burn", "slow": "slow", "poison": "poison", "freeze": "freeze", "curse": "curse"}
 const SIZE := 16.0
 

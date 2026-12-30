@@ -5,6 +5,7 @@ class_name GameInput
 ## reached through `game`; main.gd keeps one-line wrappers with the old names.
 
 var game: SkywardGame
+var _bow_button: StringName
 
 func _init(owner_game: SkywardGame) -> void:
 	game = owner_game
@@ -71,7 +72,7 @@ func _input(event: InputEvent) -> void:
 			return
 	# Mouse wheel: the next / previous spell.
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		if game.get_viewport().gui_get_hovered_control() == null and not game.get_tree().paused and not game.hud.dialogue_visible and not game.hud.inventory_open and not game.hud.overlay_visible() and not game.hud.crafting_visible:
+		if _world_mouse_enabled():
 			game.cycle_spell(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 		return
 	# _input receives mouse clicks even when a Control overlays the world.
@@ -84,43 +85,45 @@ func _input(event: InputEvent) -> void:
 		else:
 			game._try_interact()
 		game.get_viewport().set_input_as_handled()
-	elif event.is_action_released("attack") and (game._attack_holding or game._charging or game._bow_holding):
-		# A hold begun in the world ends wherever the cursor is now.
-		if game._bow_holding and game.get_viewport().gui_get_hovered_control() == null and not game.hud.overlay_visible() and not game.hud.inventory_open:
-			game._bow_release()
-		elif game._charging and game.get_viewport().gui_get_hovered_control() == null and not game.get_tree().paused and not game.hud.dialogue_visible and not game.hud.inventory_open and not game.hud.overlay_visible():
-			game._attack_released()
-		else:
-			game.combat.cancel_charge()
-	elif event.is_action_pressed("attack") or event.is_action_released("attack"):
-		if game.get_viewport().gui_get_hovered_control() != null:
-			return
-		if not game.get_tree().paused and not game.hud.dialogue_visible and not game.hud.inventory_open and not game.hud.overlay_visible():
-			# A bow in hand: the left button shoots too (owner's list №24).
-			if game.player.has_bow():
-				if event.is_pressed():
-					game._bow_press()
-				elif game._bow_holding:
+	elif event.is_action_released("attack") or (game._bow_holding and event.is_action_released("cast_spell")):
+		# A quick tap ends the hold but the initial swing still lands. Releasing
+		# on a window cancels the charge even if the pointer left the world.
+		if game._attack_holding or game._charging or game._bow_holding:
+			if not _world_mouse_enabled():
+				game.combat.cancel_charge()
+			elif game._bow_holding:
+				if _bow_button.is_empty() or event.is_action_released(_bow_button):
 					game._bow_release()
-			elif event.is_pressed():
-				game._attack_pressed()
+					_bow_button = &""
 			else:
 				game._attack_released()
+	elif event.is_action_pressed("attack"):
+		if _world_mouse_enabled():
+			if game.player.has_bow():
+				_begin_shot(&"attack")
+			else:
+				game._attack_pressed()
 			game.get_viewport().set_input_as_handled()
-	elif event.is_action_released("cast_spell") and game._bow_holding:
-		game._bow_release()
-		game.get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cast_spell"):
 		# Clicks on buttons (dialogue choices, menus) must reach the GUI, so the
 		# click is consumed only when it really casts a spell.
-		if game.get_viewport().gui_get_hovered_control() != null:
-			return
-		if not game.get_tree().paused and not game.hud.dialogue_visible and not game.hud.inventory_open and not game.hud.overlay_visible():
+		if _world_mouse_enabled():
 			if game.player.has_bow():
-				game._bow_press()
+				_begin_shot(&"cast_spell")
 			else:
 				game._cast_spell()
 			game.get_viewport().set_input_as_handled()
+
+func _begin_shot(action: StringName) -> void:
+	# Holding one mouse button and clicking the other should not fire.
+	if not game._bow_holding:
+		game._bow_press()
+		_bow_button = action if game._bow_holding else &""
+
+func _world_mouse_enabled() -> bool:
+	return (game.get_viewport().gui_get_hovered_control() == null and not game.get_tree().paused
+		and not game.story.active and not game.hud.dialogue_visible and not game.hud.inventory_open
+		and not game.hud.overlay_visible() and not game.hud.crafting_visible)
 
 # --- One window with tabs (owner's list №28) -----------------------------------
 
@@ -164,6 +167,8 @@ func close_tabs() -> void:
 		game.crafting.close()
 
 func open_tab(tab_id: String) -> void:
+	if game._attack_holding or game._charging or game._bow_holding:
+		game.combat.cancel_charge()
 	if tab_id == "last":
 		tab_id = last_tab
 	close_tabs()
@@ -217,7 +222,7 @@ func _handle_key(keycode: Key) -> bool:
 			game.load_game()
 			return true
 		KEY_SPACE when not world_blocked and not game.hud.inventory_open:
-			if game._charging or game._bow_holding:
+			if game._attack_holding or game._charging or game._bow_holding:
 				game.combat.cancel_charge()
 			if game.player.start_dodge():
 				GameAudio.play("dash", -6.0)

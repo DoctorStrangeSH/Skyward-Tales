@@ -93,7 +93,9 @@ func _process(delta: float) -> void:
 	_offer_clock = 1.0
 	# Offered once per tier, in a quiet moment (not in a fight or a talk).
 	var waiting := pending()
-	if waiting.is_empty() or game.hud.dialogue_visible or game.story.active or game.in_danger():
+	if waiting.is_empty() or game.hud.dialogue_visible or not game.input_handler.current_tab().is_empty():
+		return
+	if game.story.active or game.in_danger():
 		return
 	var tier := int(waiting[0])
 	if _player().keystone_offered.has(str(tier)):

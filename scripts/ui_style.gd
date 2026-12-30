@@ -3,16 +3,17 @@ class_name UiStyle
 
 ## Keep the kit's nine-slice window frames. Standard controls and custom
 ## rows share the same button states from the project theme.
+const Atlas := preload("res://scripts/ui_atlas.gd")
 const PANEL := "res://assets/ui/panel.png"
 const PANEL_GOLD := "res://assets/ui/panel_gold.png"
 const DISPLAY_FONT := preload("res://assets/fonts/AlegreyaSC-Medium.ttf")
-const TEXT := Color("fbf0dc")
-const TITLE := Color("ffda97")
-const MUTED := Color("b0b9ca")
-const GOLD := Color("e6bb77")
-const TEAL := Color("81e5d8")
-const SLOT_BG := Color("0b0f20fa")
-const SLOT_EDGE := Color("615346")
+const TEXT := Color("fff5df")
+const TITLE := Color("ffe0a6")
+const MUTED := Color("c2d0e6")
+const GOLD := Color("eabb73")
+const TEAL := Color("78eee2")
+const SLOT_BG := Color("081329fa")
+const SLOT_EDGE := Color("405374")
 
 static var _cache: Dictionary = {}
 
@@ -63,10 +64,11 @@ static func small_toggle(button: Button) -> void:
 		box.set_content_margin_all(1)
 		box.set_border_width_all(1)
 		var on: bool = state.contains("pressed")
-		box.bg_color = Color("20414b") if on else (Color("222e46") if state == "hover" else SLOT_BG)
+		box.bg_color = Color("11506a") if on else (Color("193556") if state == "hover" else SLOT_BG)
 		box.border_color = GOLD if on else (TEAL if state == "hover" else SLOT_EDGE)
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", button_box("focus"))
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_color_override("font_color", MUTED)
 	button.add_theme_color_override("font_pressed_color", Color(1, 0.95, 0.75))
 	button.add_theme_color_override("font_hover_pressed_color", Color(1, 0.95, 0.75))
@@ -130,8 +132,9 @@ static func icon(path: String, side: int, dim: bool = false) -> TextureRect:
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if not path.is_empty() and ResourceLoader.exists("res://assets/" + path):
-		rect.texture = WorldArt.texture(path)
+	rect.texture = Atlas.icon(path)
+	if rect.texture is AtlasTexture:
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if dim:
 		rect.modulate = Color(0.45, 0.45, 0.5)
 	return rect

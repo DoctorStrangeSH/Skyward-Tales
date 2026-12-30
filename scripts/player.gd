@@ -105,7 +105,6 @@ func _ready() -> void:
 	visual = DIRECTIONAL_SPRITE_SCRIPT.new() as DirectionalSprite
 	visual.name = "DirectionalVisual"
 	_apply_look()
-	Vfx.enable_flash(visual)
 	add_child(visual)
 	GroundShadows.attach(self, 15.0)
 
@@ -149,6 +148,8 @@ func start_dodge() -> bool:
 	dodge_direction = input_direction.normalized() if input_direction.length_squared() > 0.01 else facing.normalized()
 	dodge_time_left = dodge_duration
 	dodge_cooldown_left = get_dodge_cooldown()
+	if has_trait(10, "ranger"):
+		add_buff("roll_power", 0.2, dodge_duration + 2.0, "Рывок ветра")
 	if not visual.play_named("roll", dodge_duration):
 		visual.modulate = Color(0.55, 0.94, 1.0, 0.72)
 	return true
@@ -220,6 +221,49 @@ const CAST_F_SHEET := "res://assets/sprites/characters/hero_f_8dir_cast.png"
 ## Name and look chosen at the start of a new game ("m" or "f").
 var hero_name: String = "Арен"
 var hero_gender: String = "m"
+const Calling := preload("res://scripts/calling.gd")
+var calling: String = "blade"
+var signature_skill: String = ""
+
+var path_choices: Dictionary = {}
+
+func open_calling(id: String) -> void:
+	if not signature_skill.is_empty():
+		return
+	calling = Calling.valid_id(id)
+	var path: Dictionary = Calling.PATHS[calling]
+	signature_skill = path.skill
+	skills_need_learning = true
+	learned_skills = {}
+	skill_slots = ["", "", "", ""]
+	for item in path.kit:
+		add_item(item)
+		equip_item(item)
+	learn_skill(signature_skill)
+	if visual != null:
+		visual.set_calling(calling)
+
+func choose_trait(tier: int, id: String) -> bool:
+	if tier not in Calling.MILESTONES or tier > level or id not in Calling.IDS or has_trait(tier, id):
+		return false
+	path_choices[str(tier)] = id
+	if tier == 10:
+		buffs.erase("roll_power")
+	stats_changed.emit()
+	return true
+
+func has_trait(tier: int, id: String) -> bool:
+	return level >= tier and path_choices.get(str(tier), "") == id
+
+func pending_traits() -> int:
+	var count := 0
+	for tier in Calling.MILESTONES:
+		if level >= tier and not path_choices.has(str(tier)):
+			count += 1
+	return count
+
+func is_signature_skill(skill_id: String) -> bool:
+	return not signature_skill.is_empty() and skill_id == signature_skill
 
 func _chibi_id() -> String:
 	return "hero_f" if hero_gender == "f" else "hero_m"
@@ -233,6 +277,7 @@ func _apply_look() -> void:
 		visual.offset = Vector2(0.0, -14.0)
 	visual.direction_index = keep
 	visual.set_direction_vector(facing)
+	visual.set_calling(calling)
 
 func _walk_sheet() -> String:
 	return HERO_F_SHEET if hero_gender == "f" else HERO_SHEET
@@ -264,6 +309,8 @@ func take_damage(amount: int, source: Node = null) -> void:
 		# A perfect parry: no damage, the attacker staggers.
 		parry_left = 0.0
 		guard_cooldown_left = 0.0
+		if has_trait(10, "blade"):
+			heal(maxi(1, roundi(max_health * 0.06)))
 		parried.emit(source)
 		return
 	if blocking:
@@ -285,7 +332,13 @@ func take_damage(amount: int, source: Node = null) -> void:
 	# Spells and curses meet the magic defence; blows meet the armour.
 	var magic := source != null and is_instance_valid(source) and "magic_attacks" in source and bool(source.get("magic_attacks"))
 	var defence := (get_resist() + get_armor() / 3) if magic else get_armor()
-	health = maxi(0, health - maxi(1, roundi(float(amount - defence) * (1.0 - get_damage_reduction()))))
+	var incoming := maxi(1, roundi(float(amount - defence) * (1.0 - get_damage_reduction())))
+	if has_trait(10, "mystic") and incoming >= 4 and mana >= 5:
+		mana -= 5
+		incoming -= roundi(incoming * 0.25)
+		if is_inside_tree():
+			Vfx.burst(get_parent(), global_position + Vector2.UP * 14, [Color("adceff"), Color("73bafa"), Color("775eff00")], 11, 55.0, 0.32)
+	health = maxi(0, health - incoming)
 	if health < previous_health:
 		hurt.emit(previous_health - health)
 		if visual != null and not visual.is_playing_action():
@@ -402,7 +455,7 @@ func element_pct(spell_id: String) -> int:
 
 ## Base 4 mana per second, +0.3 per point of will, + mp_regen from gear.
 func get_mana_regen() -> float:
-	return 4.0 + 0.3 * float(get_stat("will")) + float(_equipped_stat("mp_regen"))
+	return (6.0 if has_trait(4, "mystic") else 4.0) + 0.3 * float(get_stat("will")) + float(_equipped_stat("mp_regen"))
 
 ## Magic defence: flat, against spells and curses of enemies.
 func get_resist() -> int:
@@ -414,7 +467,7 @@ func get_crit_multiplier() -> float:
 
 ## Physical damage % from gear (sword, bow, skills).
 func get_physical_multiplier() -> float:
-	return 1.0 + 0.01 * float(_equipped_stat("melee_pct"))
+	return (1.0 + 0.01 * float(_equipped_stat("melee_pct"))) * (1.0 + buff_value("roll_power"))
 
 func has_shield() -> bool:
 	return not str(equipment.get("offhand", "")).is_empty()
@@ -441,7 +494,7 @@ func has_staff() -> bool:
 
 ## Agility: −2% dodge cooldown per point (to 50%) and +1% speed (to +25%).
 func get_dodge_cooldown() -> float:
-	return dodge_cooldown * maxf(0.5, 1.0 - 0.02 * float(get_stat("agility"))) * (1.0 - 0.12 * float(talents.get("light_step", 0)))
+	return dodge_cooldown * (0.85 if has_trait(4, "ranger") else 1.0) * maxf(0.5, 1.0 - 0.02 * float(get_stat("agility"))) * (1.0 - 0.12 * float(talents.get("light_step", 0)))
 
 func get_move_speed() -> float:
 	return move_speed * (1.0 + minf(0.25, 0.01 * float(get_stat("agility")))) * (1.0 + buff_value("speed")) * (1.08 if has_passive("fleet") else 1.0) * (0.5 if blocking else 1.0)
@@ -698,6 +751,8 @@ func apply_gear_mod(mod_id: String) -> String:
 func get_melee_damage() -> int:
 	var damage := 10.0 + 2.0 * float(level - 1) + float(_equipped_stat("melee")) + float(get_stat("power")) * 0.5
 	damage += float(talents.get("blade_mastery", 0)) * 3.0
+	if has_trait(2, "blade"):
+		damage += 2.0
 	if has_passive("steady_hand"):
 		damage *= 1.1
 	damage *= get_physical_multiplier()
@@ -713,11 +768,11 @@ func has_bow() -> bool:
 
 ## Arrow damage: base 6, +1.8 per level, the bow's "ranged", +0.6 per agility.
 func get_ranged_damage() -> int:
-	var damage := 6.0 + 1.8 * float(level - 1) + float(_equipped_stat("ranged")) + float(get_stat("agility")) * 0.6
+	var damage := (8.0 if has_trait(2, "ranger") else 6.0) + 1.8 * float(level - 1) + float(_equipped_stat("ranged")) + float(get_stat("agility")) * 0.6
 	return int(round(damage * get_physical_multiplier() * (1.0 + buff_value("power"))))
 
 func get_armor() -> int:
-	return _equipped_stat("armor") + int(buff_value("armor")) + 2 * int(talents.get("iron_skin", 0)) + (3 if has_passive("toughness") else 0)
+	return (2 if has_trait(4, "blade") else 0) + _equipped_stat("armor") + int(buff_value("armor")) + 2 * int(talents.get("iron_skin", 0)) + (3 if has_passive("toughness") else 0)
 
 # --- Active skills and passives (data/skills.json) ---------------------------
 
@@ -731,7 +786,7 @@ static func skill_catalog() -> Dictionary:
 	return GameCatalogs.shared().skills
 
 ## Owner's list №29–30: in a story game skills and passives are learned from
-## trainers (data/trainers.json); at first the hero only swings the weapon.
+## trainers (data/trainers.json), except for the signature technique.
 ## Free play and saves from before keep everything open by level.
 var skills_need_learning: bool = false
 var learned_skills: Dictionary = {}
@@ -760,7 +815,7 @@ func has_passive(passive_id: String) -> bool:
 func get_crit_chance() -> float:
 	var arena := get_parent()
 	var trained := float(arena.mastery.crit_bonus()) if arena != null and arena.get("mastery") != null else 0.0
-	return trained + (0.05 if has_passive("keen_eye") else 0.0) + 0.05 * float(talents.get("keen_edge", 0)) + 0.01 * float(_equipped_stat("crit")) + buff_value("crit")
+	return trained + (0.06 if has_trait(7, "ranger") else 0.0) + (0.05 if has_passive("keen_eye") else 0.0) + 0.05 * float(talents.get("keen_edge", 0)) + 0.01 * float(_equipped_stat("crit")) + buff_value("crit")
 
 ## Part of incoming damage that is ignored (Unbreakable).
 func get_damage_reduction() -> float:
@@ -778,7 +833,7 @@ func get_damage_reduction() -> float:
 
 ## Health restored by each sword hit.
 func get_melee_lifesteal() -> int:
-	return (1 if has_passive("lifeblood") else 0) + int(talents.get("bloodthirst", 0)) + _equipped_stat("lifesteal")
+	return (2 if has_trait(7, "blade") else 0) + (1 if has_passive("lifeblood") else 0) + int(talents.get("bloodthirst", 0)) + _equipped_stat("lifesteal")
 
 ## Gold multiplier from Treasure Sense.
 func get_gold_multiplier() -> float:
@@ -891,6 +946,8 @@ func get_spell_bonus(spell_id: String = "") -> int:
 	var set_spells: Variant = set_bonus_stats().get("spell_bonus", {})
 	if set_spells is Dictionary:
 		bonus += int(set_spells.get("*", 0)) + int(set_spells.get(spell_id, 0))
+	if has_trait(2, "mystic"):
+		bonus += 3
 	bonus += int(talents.get("arcane_power", 0)) * 3
 	if spell_id == "fireball":
 		bonus += int(talents.get("fire_power", 0)) * 3
@@ -999,7 +1056,7 @@ func get_equipment_comparison(item_id: String) -> Dictionary:
 	}
 
 func get_cooldown_multiplier() -> float:
-	return maxf(0.70, pow(0.92, float(talents.get("swift_cast", 0))))
+	return (0.88 if has_trait(7, "mystic") else 1.0) * maxf(0.70, pow(0.92, float(talents.get("swift_cast", 0))))
 
 func apply_talent(talent_id: String) -> bool:
 	var current_rank: int = int(talents.get(talent_id, 0))

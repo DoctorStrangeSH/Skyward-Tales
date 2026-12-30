@@ -44,5 +44,5 @@ func make_snapshot() -> Dictionary:
 
 func restore_snapshot(snapshot: Variant) -> void:
 	read = {}
-	if snapshot is Dictionary and snapshot.get("read", {}) is Dictionary:
+	if snapshot is Dictionary and snapshot.get("read") is Dictionary:
 		read = (snapshot["read"] as Dictionary).duplicate()

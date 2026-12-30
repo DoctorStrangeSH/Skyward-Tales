@@ -109,6 +109,7 @@ func _ready() -> void:
 	add_child(visual)
 	GroundShadows.attach(self, 14.0 * maxf(1.0, sprite_scale))
 	combat_feedback = FEEDBACK_SCRIPT.new() as EnemyCombatFeedback
+	combat_feedback.actor = visual
 	combat_feedback.set_health(health, max_health)
 	add_child(combat_feedback)
 
@@ -322,7 +323,7 @@ func _start_special_attack(direction: Vector2) -> void:
 	combat_feedback.set_warning(attack_state == AttackState.WINDUP)
 	if attack_state == AttackState.WINDUP:
 		_pose("windup", attack_windup_duration)
-		combat_feedback.set_telegraph(attack_direction, attack_lunge_speed * attack_lunge_duration)
+		combat_feedback.set_telegraph(attack_direction, attack_lunge_speed * attack_lunge_duration * slow_factor, attack_hit_radius)
 	else:
 		_pose("lunge")
 
@@ -345,6 +346,7 @@ func _update_special_attack(delta: float, player: Node2D) -> bool:
 		return false
 	if attack_state == AttackState.WINDUP:
 		attack_timer = maxf(0.0, attack_timer - delta)
+		combat_feedback.set_windup(1.0 - attack_timer / attack_windup_duration, attack_lunge_speed * attack_lunge_duration * slow_factor)
 		velocity = Vector2.ZERO
 		visual.set_moving(false)
 		if attack_timer <= 0.0:

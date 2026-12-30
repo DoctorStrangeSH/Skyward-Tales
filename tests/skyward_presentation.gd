@@ -53,13 +53,14 @@ func _run() -> void:
 		return _fail("creation fits")
 	for id in ["m", "f"]:
 		creation.select_gender(id)
-		var idle: AtlasTexture = creation._cards[id]
-		if idle.region.size.y * 8 != idle.atlas.get_height():
-			return _fail("idle frames must cover one full row")
+		var idle := creation.preview
+		if idle.chibi_id != "hero_" + id or idle.vframes != 8 or idle.hframes != int(idle.chibi_anims.idle):
+			return _fail("preview should use the hero's complete eight-way idle sheet")
+		var first := idle.frame
 		for i in 12:
-			creation._process(0.18)
-			if not Rect2(Vector2.ZERO, idle.atlas.get_size()).encloses(idle.region):
-				return _fail("idle frame outside the sheet")
+			idle._process(0.18)
+			if idle.frame < 0 or idle.frame >= idle.hframes or (i == 0 and idle.frame == first):
+				return _fail("animated idle frame outside the selected direction")
 	creation.cancelled.emit()
 	if SaveSystem.slot_summary(3).get("gender", "") != "f":
 		return _fail("cancelling an overwrite must keep the original save")
