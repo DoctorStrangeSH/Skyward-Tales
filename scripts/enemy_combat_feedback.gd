@@ -17,6 +17,10 @@ var damage_amount: int = 0
 var damage_timer: float = 0.0
 var warning: bool = false
 var elite: bool = false
+var on_ribbon := false:
+	set(value):
+		on_ribbon = value
+		queue_redraw()
 var burning: bool = false
 var chilled: bool = false
 var shocked: bool = false
@@ -102,6 +106,8 @@ func _update_hint() -> void:
 		return
 	if actor == null or actor.texture == null:
 		return
+	if _hint != null and _hint.get_parent() != actor:
+		_hint.reparent(actor, false)
 	if _hint == null:
 		_hint = Sprite2D.new()
 		_hint.z_index = 12
@@ -113,6 +119,8 @@ func _update_hint() -> void:
 	_hint.vframes = actor.vframes
 	_hint.frame = actor.frame
 	_hint.offset = actor.offset
+	_hint.flip_h = actor.flip_h
+	_hint.texture_filter = actor.texture_filter
 	_hint.show()
 
 func _process(delta: float) -> void:
@@ -189,10 +197,10 @@ func _caption(text: String, y: float, color: Color) -> void:
 func _draw() -> void:
 	_draw_danger()
 	var row := bar_y - 3.0
-	if not elite_name.is_empty():
+	if not on_ribbon and not elite_name.is_empty():
 		_caption(elite_name, row, elite_color)
 		row -= 11.0
-	if elite or health < max_health:
+	if not on_ribbon and (elite or health < max_health):
 		_draw_health()
 	if burning:
 		draw_circle(Vector2(-7, -11), 3.5, Color(1.0, 0.38, 0.1, 0.85))

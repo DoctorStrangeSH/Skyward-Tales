@@ -34,7 +34,7 @@ func _run() -> void:
 		quit(1)
 		return
 	game.hud.toggle_bestiary(game.bestiary_entries, game.discovered_enemies)
-	if game.hud.bestiary_list.get_child_count() <= total:
+	if game.hud.bestiary_list.get_child_count() != total or game.hud.bestiary_view.painting.texture == null:
 		push_error("BESTIARY TEST: known entry details absent")
 		quit(1)
 		return

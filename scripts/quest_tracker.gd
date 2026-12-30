@@ -3,6 +3,8 @@ class_name QuestTracker
 
 ## Up to four tracked quests. Keep counts outside the wrapping title so
 ## progress and turn-in prompts remain visible for long names and contracts.
+signal quest_requested(id: String, main: bool)
+
 const Trim := preload("res://scripts/hud_trim.gd")
 const MAX_ROWS := 4
 var rows: VBoxContainer
@@ -27,10 +29,13 @@ func _ready() -> void:
 func _draw() -> void:
 	if size.x <= 0 or size.y <= 0:
 		return
-	var shade := Color("151125c4")
+	var shade := Color("100f24eb")
 	var end := Color(shade, 0)
 	var points := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	draw_polygon(points, PackedColorArray([shade, end, end, shade]))
+	draw_polygon(points, PackedColorArray([shade, Color(shade, 0.14), Color(shade, 0.14), shade]))
+	for y in [0.0, size.y]:
+		draw_polyline_colors(PackedVector2Array([Vector2(0, y), Vector2(size.x, y)]), PackedColorArray([Trim.GOLD, end]), 0.8)
+	draw_line(Vector2.ZERO, Vector2(0, size.y), Color("af8051"), 0.8)
 
 func refresh(quests: QuestManager) -> void:
 	var data := QuestJournalPanel.build_entries(quests)
@@ -57,6 +62,14 @@ func _add_row(entry: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if entry.has("id"):
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.tooltip_text = "%s  [J]" % entry["title"]
+		row.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				row.accept_event()
+				quest_requested.emit(str(entry["id"]), bool(entry["main"])))
 	rows.add_child(row)
 	var sprite := "star" if entry["main"] else "side_quest"
 	if complete:

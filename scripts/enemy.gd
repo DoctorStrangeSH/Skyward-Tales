@@ -3,6 +3,8 @@ class_name SlimeEnemy
 
 signal defeated(xp_reward: int)
 
+const Motion := preload("res://scripts/beast_motion.gd")
+const Arts := preload("res://scripts/foe_arts.gd")
 const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd")
 const FEEDBACK_SCRIPT := preload("res://scripts/enemy_combat_feedback.gd")
 const SLIME_SHEET := "res://assets/sprites/enemies/forest_slime_true8.png"
@@ -46,6 +48,8 @@ var knockback_resist: float = 0.0
 var elite_id: String = ""
 var _pose_tween: Tween
 var combat_feedback: EnemyCombatFeedback
+var arts: Arts
+var motion: Motion
 
 ## Shielded bosses ignore damage (Этап 18, BossMechanics).
 var invulnerable: bool = false
@@ -112,6 +116,11 @@ func _ready() -> void:
 	combat_feedback.actor = visual
 	combat_feedback.set_health(health, max_health)
 	add_child(combat_feedback)
+	arts = Arts.new()
+	add_child(arts)
+	motion = Motion.new()
+	visual.add_child(motion)
+	motion.bind(self)
 
 enum BrainState { IDLE, CHASE, RETURN, RETREAT }
 
@@ -233,9 +242,11 @@ func _physics_process(delta: float) -> void:
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player != null and player.get("scene_hold") == true:
+		arts.cancel()
 		velocity = Vector2.ZERO
 		return
 	if player == null or not player.is_physics_processing():
+		arts.cancel()
 		_cancel_special_attack()
 		velocity = Vector2.ZERO
 		visual.set_moving(false)
@@ -249,6 +260,8 @@ func _physics_process(delta: float) -> void:
 	var offset: Vector2 = player.global_position - global_position
 	var distance_to_player: float = offset.length()
 	_choose_state(distance_to_player)
+	if arts.tick(delta, player):
+		return
 	if _update_special_attack(delta, player):
 		return
 	var desired: Vector2 = Vector2.ZERO
@@ -260,6 +273,7 @@ func _physics_process(delta: float) -> void:
 				if attack_windup_duration > 0.0 or attack_lunge_duration > 0.0:
 					_start_special_attack(offset.normalized())
 				else:
+					animate_strike(offset.normalized())
 					player.take_damage(attack_damage, self)
 					attack_cooldown = attack_cooldown_duration
 		BrainState.RETREAT:
@@ -285,6 +299,10 @@ func _shape_chase(direction: Vector2, _delta: float) -> Vector2:
 	return direction
 
 ## Squash/stretch poses: "windup" crouches, "lunge" stretches, "rest" resets.
+func animate_strike(direction: Vector2, duration: float = 0.32) -> void:
+	visual.set_direction_vector(direction)
+	motion.strike(direction, duration)
+
 func _pose(kind: String, duration: float = 0.12) -> void:
 	if visual == null or not visual.is_inside_tree():
 		return
@@ -579,6 +597,7 @@ func take_damage(amount: int) -> void:
 		combat_feedback.set_health(health, max_health)
 		combat_feedback.show_damage(amount)
 	Vfx.flash(visual)
+	motion.hurt()
 	GameAudio.play("hit", -6.0, 0.12)
 	var arena := get_parent()
 	if health > 0 and amount * 4 >= max_health and arena != null and arena.has_method("hit_stop"):
@@ -588,6 +607,6 @@ func take_damage(amount: int) -> void:
 		if arena != null and arena.has_method("hit_stop"):
 			arena.hit_stop(0.06)
 		Vfx.defeat(get_parent(), global_position)
-		Vfx.dissolve(get_parent(), visual)
+		Vfx.dissolve(get_parent(), motion if motion.texture != null else visual)
 		defeated.emit(xp_reward)
 		queue_free()

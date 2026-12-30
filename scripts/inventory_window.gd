@@ -149,7 +149,7 @@ func _ready() -> void:
 			_player.stats_changed.emit())
 	contents.add_child(party_view)
 	detail = Trim.label("", 11, UiStyle.MUTED)
-	detail.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 1))
+	detail.add_theme_stylebox_override("normal", UiStyle.inset(Color("110f26e0"), Color("745542"), 1))
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail.max_lines_visible = 2
@@ -187,11 +187,16 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_portrait_rect)
+	var trim := Control.new()
+	trim.size = Vector2(132, 119)
+	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(trim)
+	Trim.mount(trim)
 	# Toggle between the illustrated calling and the animated field sprite.
 	_swap = Button.new()
 	_swap.toggle_mode = true
 	_swap.focus_mode = Control.FOCUS_NONE
-	_swap.position = Vector2(100, 87)
+	_swap.position = Vector2(97, 84)
 	_swap.size = Vector2(28, 28)
 	_swap.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_swap.expand_icon = true
@@ -227,6 +232,11 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	stats_grid.add_theme_constant_override("h_separation", 4)
 	stats_grid.add_theme_constant_override("v_separation", 1)
 	stats.add_child(stats_grid)
+	stats.draw.connect(func() -> void:
+		var center := Vector2(stats.size.x * 0.5, stats.size.y * 0.5)
+		var dy := Vector2(0, center.y - 6)
+		stats.draw_line(center - dy, center + dy, Color("87584990"), 0.5)
+		Trim.jewel(stats, center, 2.2))
 	# Right: the bag.
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -305,13 +315,16 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	bag.custom_minimum_size.y = 231
 	bag.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(bag)
+	var lining := MenuTabs.landscape(Rect2(0, 0, 1672, 941), 0, Color("8ba3da99"))
+	bag.add_child(lining)
+	lining.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bag_area = BagDropArea.new()
 	bag.add_child(bag_area)
 	bag_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bag_area.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bag_area.unequip_requested.connect(func(slot: String) -> void: unequip_requested.emit(slot))
 	bag_area.reorder_requested.connect(_reorder)
-	bag_area.add_theme_stylebox_override("panel", UiStyle.inset(Color("081329c7"), UiStyle.SLOT_EDGE, 6))
+	bag_area.add_theme_stylebox_override("panel", UiStyle.inset(Color("130f248c"), UiStyle.SLOT_EDGE, 6))
 	item_list = GridContainer.new()
 	item_list.columns = GRID_COLUMNS
 	item_list.add_theme_constant_override("h_separation", 3)
@@ -367,7 +380,7 @@ func _update_preview() -> void:
 	_swap.visible = not _sprite.chibi_id.is_empty()
 	# The same idle animation and equipment as in the world. The sprite
 	# uses its feet as the pivot, with the toggle as its local origin.
-	_sprite.position = Vector2(-36, 16) if animated else Vector2(13, 23)
+	_sprite.position = Vector2(-33, 19) if animated else Vector2(13, 23)
 	_sprite.scale = Vector2.ONE * (1.1 if animated else 0.255)
 
 func set_skills(skills: CombatSkills) -> void:

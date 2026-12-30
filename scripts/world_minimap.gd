@@ -7,6 +7,8 @@ class_name WorldMinimap
 ## Icons: quest givers (! / ?), exits, chests, sky stones, fishing spots,
 ## workshops, quest items, enemies (elites, bosses) and the hero's heading.
 
+signal open_map_requested
+
 const WORLD_SIZE := Vector2(1280.0, 864.0)
 const THUMB_SCALE := 6.0
 const HUD_SIZE := Vector2(148, 92)
@@ -33,9 +35,17 @@ func _ready() -> void:
 	# The detailed thumbnail is shown smaller than it is: smooth it.
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if follow:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tooltip_text = "Карта мира  [M]"
 		custom_minimum_size = HUD_SIZE
 		size = HUD_SIZE
 	queue_redraw()
+
+func _gui_input(event: InputEvent) -> void:
+	if follow and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		open_map_requested.emit()
 
 func update_map(new_region: String, position: Vector2, landmarks: Dictionary) -> void:
 	region_id = new_region
@@ -89,6 +99,7 @@ func _draw() -> void:
 	var cave := RegionCatalog.is_underground(style)
 	if follow:
 		Trim.frame(self, Rect2(Vector2.ZERO, HUD_SIZE))
+		Trim.crest(self, Vector2(HUD_SIZE.x * 0.5, 1.0), 35)
 		_draw_region_banner()
 	# At 1280×720 every pixel in the HD thumbnail maps to one screen pixel.
 	# Align the texture to the display so movement keeps the ground sharp.
@@ -137,7 +148,10 @@ func _draw() -> void:
 		draw_rect(area, Color("a18156"), false, 1.0)
 	if follow:
 		draw_rect(area.grow(-1), Color("0d0e2570"), false, 2.0)
-		draw_rect(area.grow(0.5), Color("8a714d"), false, 1.0)
+		draw_rect(area.grow(0.5), Color("b88650"), false, 0.8)
+		for point in [area.position, area.end, Vector2(area.end.x, area.position.y), Vector2(area.position.x, area.end.y)]:
+			draw_circle(point, 1.55, Color("532731"), true, -1, true)
+			draw_circle(point - Vector2(.2, .28), 1.07, UiStyle.TITLE, true, -1, true)
 
 func _draw_clipped(texture: Texture2D, destination: Rect2, clip: Rect2, tint: Color = Color.WHITE) -> void:
 	var visible := destination.intersection(clip)
@@ -193,19 +207,22 @@ func _draw_bridges(area: Rect2, world: Rect2) -> void:
 func _draw_region_banner() -> void:
 	var title := RegionCatalog.display_name(region_id)
 	var level := "ур. %d" % RegionCatalog.level(region_id)
-	var right := HUD_SIZE.x - 20
+	var right := HUD_SIZE.x - 22
 	var level_width := Trim.FONT.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	var season_width := Trim.FONT.get_string_size(season_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	if season_width > 0:
 		draw_string(Trim.FONT, Vector2(0, 13), season_label, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, Trim.TEAL)
 		right -= season_width + 5
 	draw_string(Trim.FONT, Vector2(0, 13), level, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, UiStyle.TITLE)
-	var available := right - level_width - 12
+	var available := right - level_width - 14
 	var title_size := 11
 	while title_size > 8 and Trim.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
 		title_size -= 1
-	draw_string(Trim.FONT, Vector2(8, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available, title_size, Trim.TEXT)
-	_draw_sky_clock(Vector2(HUD_SIZE.x - 11, 10))
+	draw_string(Trim.FONT, Vector2(9, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available, title_size, UiStyle.TITLE)
+	var dial := Vector2(HUD_SIZE.x - 13, 10)
+	draw_circle(dial, 6, Color("201936"), true, -1.0, true)
+	draw_circle(dial, 6, Color("b89668"), false, 0.6, true)
+	_draw_sky_clock(dial)
 
 ## Discovered landmarks (saved) and live icons together.
 func _all_markers() -> Array:
@@ -341,10 +358,12 @@ func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float, 
 	draw_colored_polygon(PackedVector2Array([a, b, c]), color)
 
 func _draw_hero(at: Vector2) -> void:
-	draw_circle(at, 7.5, Color("08233e73"))
-	draw_arc(at, 7.5, 0, TAU, 24, Trim.TEAL, 0.7)
+	draw_circle(at, 7.5, Color("16182bc7"), true, -1, true)
+	draw_arc(at, 7.4, 0, TAU, 36, UiStyle.TITLE, 0.78, true)
+	draw_arc(at, 6.4, 0, TAU, 36, Color("4bc3dc"), 0.6, true)
 	var side := Vector2(-facing.y, facing.x)
 	var points := PackedVector2Array([at + facing * 5.0, at - facing * 3.0 + side * 3.5, at - facing * 1.5, at - facing * 3.0 - side * 3.5])
 	var outline := PackedVector2Array([at + facing * 6.5, at - facing * 4.2 + side * 4.8, at - facing * 2.0, at - facing * 4.2 - side * 4.8])
 	draw_colored_polygon(outline, Color(0.08, 0.06, 0.1))
 	draw_colored_polygon(points, Color(1.0, 0.97, 0.9))
+	draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2]]), Trim.TEAL)

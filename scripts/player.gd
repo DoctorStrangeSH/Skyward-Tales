@@ -8,6 +8,7 @@ signal died
 signal charge_cancelled
 
 const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd")
+const Footwork := preload("res://scripts/hero_footwork.gd")
 const HERO_SHEET := "res://assets/sprites/characters/hero_8dir_walk.png"
 const EQUIPMENT_DATA_PATH := "res://data/equipment.json"
 
@@ -104,6 +105,7 @@ func _ready() -> void:
 	mana = max_mana
 	visual = DIRECTIONAL_SPRITE_SCRIPT.new() as DirectionalSprite
 	visual.name = "DirectionalVisual"
+	add_child(Footwork.new(visual))
 	_apply_look()
 	add_child(visual)
 	GroundShadows.attach(self, 15.0)
@@ -146,6 +148,7 @@ func start_dodge() -> bool:
 		return false
 	var input_direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	dodge_direction = input_direction.normalized() if input_direction.length_squared() > 0.01 else facing.normalized()
+	visual.set_direction_vector(dodge_direction)
 	dodge_time_left = dodge_duration
 	dodge_cooldown_left = get_dodge_cooldown()
 	if has_trait(10, "ranger"):
@@ -212,6 +215,7 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * get_move_speed() * (SPRINT_MULT if sprinting else 1.0)
 	move_and_slide()
 	visual.set_direction_vector(facing)
+	visual.set_pace(get_real_velocity().length())
 	visual.set_moving(moving)
 
 const CAST_SHEET := "res://assets/sprites/characters/hero_8dir_cast.png"

@@ -1,6 +1,8 @@
 extends RefCounted
 class_name MapTracker
 
+const Beasts := preload("res://scripts/beast_atlas.gd")
+
 ## Split out of main.gd (Этап 18, tech debt). Every SkywardGame member is
 ## reached through `game`; main.gd keeps one-line wrappers with the old names.
 
@@ -113,7 +115,9 @@ func _discover_nearby_enemies() -> void:
 		if game.player.global_position.distance_squared_to(enemy.global_position) > 180.0 * 180.0:
 			continue
 		var kind: String = SkywardGame.enemy_kind(enemy)
-		if not game.discovered_enemies.has(kind):
+		var form := Beasts.kind_of(enemy)
+		if not game.discovered_enemies.has(form):
 			game.discovered_enemies[kind] = true
-			game.hud.show_message("Новая запись в бестиарии: %s" % str(game.bestiary_entries.get(kind, {}).get("name", kind)), 2.5)
+			game.discovered_enemies[form] = true
+			game.hud.show_message("Бестиарий пополнен • " + Beasts.name_of(enemy), 2.5)
 			game.hud.show_tip("bestiary", "Совет: K — бестиарий со слабостями врагов.")

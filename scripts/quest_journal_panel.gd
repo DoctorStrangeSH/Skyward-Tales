@@ -4,6 +4,9 @@ class_name QuestJournalPanel
 ## Quest journal (J): active quests with progress, completed quests with the
 ## decision the player made.
 
+const Trim := preload("res://scripts/hud_trim.gd")
+const Faces := preload("res://scripts/face_atlas.gd")
+
 var entry_list: VBoxContainer
 var detail_box: VBoxContainer
 var _detail_scroll: ScrollContainer
@@ -44,7 +47,8 @@ func _ready() -> void:
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(66, 18)
-		button.add_theme_font_size_override("font_size", UiFont.px(9))
+		button.add_theme_font_override("font", Trim.FONT)
+		button.add_theme_font_size_override("font_size", 11)
 		UiStyle.small_toggle(button)
 		var tab_id: String = entry[0]
 		button.pressed.connect(func() -> void: show_tab(tab_id))
@@ -77,9 +81,9 @@ func _ready() -> void:
 	detail_panel.add_child(detail_box)
 	visible = false
 
-func show_tab(tab_id: String) -> void:
+func show_tab(tab_id: String, focus_id: String = "") -> void:
 	tab = tab_id
-	selected_id = ""
+	selected_id = focus_id
 	_detail_scroll.scroll_vertical = 0
 	if _quests != null:
 		populate(_quests, _player)
@@ -165,7 +169,8 @@ func populate(quests: QuestManager, player: PlayerCharacter = null) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.clip_text = true
 		button.custom_minimum_size = Vector2(198, 24)
-		button.add_theme_font_size_override("font_size", UiFont.px(9))
+		button.add_theme_font_override("font", Trim.FONT)
+		button.add_theme_font_size_override("font_size", 11)
 		UiStyle.small_toggle(button)
 		if ready:
 			button.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
@@ -181,7 +186,9 @@ func populate(quests: QuestManager, player: PlayerCharacter = null) -> void:
 
 func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
 	var scene := Rect2(0, 106, 1672, 363) if entry["main"] else Rect2(0, 506, 1672, 363)
-	detail_box.add_child(MenuTabs.landscape(scene, 76))
+	var illustration := MenuTabs.landscape(scene, 76)
+	Trim.mount(illustration)
+	detail_box.add_child(illustration)
 	var title := UiStyle.heading(str(entry["title"]), 16)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size.x = 330
@@ -191,8 +198,11 @@ func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
 		var line := HBoxContainer.new()
 		var face := RegionCatalog.portrait_id(giver)
 		if not face.is_empty():
-			line.add_child(UiStyle.icon("sprites/portraits/%s.png" % face, 16))
-		line.add_child(UiStyle.label(giver, 9, UiStyle.TEAL))
+			var portrait := UiStyle.icon("", 22)
+			portrait.texture = Faces.get_face(face)
+			portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			line.add_child(portrait)
+		line.add_child(Trim.label(giver, 11, UiStyle.TEAL))
 		detail_box.add_child(line)
 	detail_box.add_child(_wrapped(StoryText.format(str(entry["description"])), UiStyle.TEXT, 330.0))
 	var done := tab == "done"
@@ -215,7 +225,8 @@ func _show_detail(entry: Dictionary, quests: QuestManager) -> void:
 		track.text = "✓ Отслеживается на карте и в трекере" if tracked else "Показать на карте и в трекере"
 		track.focus_mode = Control.FOCUS_NONE
 		track.custom_minimum_size = Vector2(330, 20)
-		track.add_theme_font_size_override("font_size", UiFont.px(9))
+		track.add_theme_font_override("font", Trim.FONT)
+		track.add_theme_font_size_override("font_size", 11)
 		UiStyle.small_toggle(track)
 		track.toggle_mode = true
 		track.button_pressed = tracked
@@ -354,7 +365,7 @@ func _populate_fishing() -> void:
 		detail_box.add_child(row)
 
 func _wrapped(value: String, color: Color, width: float = 196.0) -> Label:
-	var label := UiStyle.label(value, 9, color)
+	var label := Trim.label(value, 11, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(width, 0)
 	return label

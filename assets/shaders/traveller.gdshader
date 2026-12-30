@@ -6,12 +6,62 @@ uniform int calling = 0; // blade, ranger, mystic
 uniform bool blonde = false;
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0);
+uniform sampler2D idle_loop : source_color, filter_linear, repeat_disable;
+uniform sampler2D run_loop : source_color, filter_linear, repeat_disable;
+// x = facing, y/z = fractional idle/run frame, w = weight on running feet
+uniform vec4 gait;
+uniform vec4 axes = vec4(1, 0, 0, 1);
+uniform vec2 pivot;
+uniform vec2 lean;
+uniform vec2 shoulders;
+uniform vec2 hem;
 varying vec4 light;
-varying float height;
+varying vec2 cell;
 
 void vertex() {
 	light = COLOR;
-	height = -VERTEX.y;
+	cell = VERTEX;
+	VERTEX = mat2(axes.xy, axes.zw) * cell + pivot;
+}
+
+// Blend adjacent instants in premultiplied colour. Shape the alpha curve
+// so the moving edge of a boot never turns into two transparent boots.
+vec4 step_color(vec4 a, vec4 b, float weight) {
+	float opacity = mix(a.a, b.a, weight);
+	vec3 value = mix(a.rgb * a.a, b.rgb * b.a, weight) / max(0.001, opacity);
+	return vec4(value, mix(opacity, smoothstep(0.18, 0.82, opacity), 0.56));
+}
+
+vec4 cycle(sampler2D atlas, vec2 point, float frame, float count) {
+	vec2 p = (point + vec2(64.0, 108.0)) / 128.0;
+	p = clamp(p, vec2(0.006), vec2(0.994));
+	vec2 scale = vec2(count, 8.0);
+	vec2 first = vec2(floor(frame), gait.x);
+	vec2 next = vec2(mod(first.x + 1.0, count), gait.x);
+	return step_color(texture(atlas, (p + first) / scale),
+		texture(atlas, (p + next) / scale), smoothstep(0.0, 1.0, fract(frame)));
+}
+
+vec4 body(vec2 p) {
+	// The supporting boot stays at ground level. Carry the chest and hair
+	// over it, with a delayed response at the outer hem of the cape.
+	float torso = smoothstep(10.0, 39.0, -p.y);
+	p -= shoulders * torso;
+	float cloth = smoothstep(6.0, 23.0, abs(p.x))
+		* (1.0 - smoothstep(21.0, 38.0, -p.y));
+	p.x -= cloth * hem.x;
+	p.y -= cloth * hem.y * sin(0.12 * p.x);
+	vec2 shift = lean * torso;
+	if (gait.w < 0.002) {
+		return cycle(idle_loop, p, gait.y, 8.0);
+	}
+	if (gait.w > 0.998) {
+		return cycle(run_loop, p, gait.z, 9.0);
+	}
+	// Align the two head anchors before switching from rest to a stride.
+	vec4 idle = cycle(idle_loop, p - shift * gait.w, gait.y, 8.0);
+	vec4 run = cycle(run_loop, p + shift * (1.0 - gait.w), gait.z, 9.0);
+	return step_color(idle, run, gait.w);
 }
 
 vec3 silk(float value) {
@@ -31,7 +81,8 @@ vec3 silk(float value) {
 }
 
 void fragment() {
-	vec4 tex = texture(TEXTURE, UV);
+	vec4 tex = body(cell);
+	float height = -cell.y;
 	vec3 c = tex.rgb;
 	float red = min(c.r - c.b, c.r - c.g * 1.95);
 	float blue = min(c.b - c.r, c.b - c.g);

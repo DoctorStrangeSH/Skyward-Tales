@@ -27,6 +27,8 @@ const CHIBI_DIR := "res://assets/sprites/chibi/"
 const OLD_CHIBI_SCALE := 1.3
 const Travellers := preload("res://scripts/traveller_attire.gd")
 var attire: Travellers
+var _heading := Vector2.DOWN
+var _pace := 92.0
 static var _chibi_manifest: Dictionary = {}
 var chibi_id: String = ""
 var chibi_anims: Dictionary = {}
@@ -81,14 +83,17 @@ func set_calling(id: String) -> void:
 		add_child(attire)
 	attire.fit(id, chibi_id == "hero_f")
 	_apply_frame()
+	attire.tick(0.0, _heading, _pace if is_moving else 0.0)
 
 func has_anim(anim: String) -> bool:
 	return chibi_anims.has(anim)
 
 ## Plays a named chibi animation once; false when the character lacks it.
-func play_named(anim: String, duration: float) -> bool:
+func play_named(anim: String, duration: float, impact: float = 0.0) -> bool:
 	if not chibi_anims.has(anim):
 		return false
+	if attire != null:
+		attire.start_motion(anim, duration, impact, _heading)
 	# The painted melee atlases include a sword. For other gear use the
 	# unarmed lunge or cycle all eight directions, then animate the held item.
 	var motion := ""
@@ -132,6 +137,8 @@ func _get_texture(texture_path: String) -> Texture2D:
 	return loaded
 
 func configure(texture_path: String, frames: int = 4, directions: int = 8, visual_scale: float = 1.0, fps: float = 8.0) -> void:
+	if attire != null:
+		attire.rig.end()
 	_action_time_left = 0.0
 	texture = _get_texture(texture_path)
 	frames_per_direction = maxi(1, frames)
@@ -150,15 +157,21 @@ func configure(texture_path: String, frames: int = 4, directions: int = 8, visua
 func set_direction_vector(direction: Vector2) -> void:
 	if direction.length_squared() < 0.0001:
 		return
+	if chibi_id == "hero_m" or chibi_id == "hero_f":
+		_heading = direction.normalized()
 	var octant: int = posmod(int(round(direction.angle() / (PI / 4.0))), 8)
 	# atan2 uses screen coordinates: right, down-right, down, ...
 	var row_for_octant := [2, 1, 0, 7, 6, 5, 4, 3]
 	var next_direction := int(row_for_octant[octant])
 	if next_direction != direction_index:
 		direction_index = next_direction
-		animation_frame = 0
-		_animation_clock = 0.0
+		if attire == null:
+			animation_frame = 0
+			_animation_clock = 0.0
 		_apply_frame()
+
+func set_pace(pixels_per_second: float) -> void:
+	_pace = pixels_per_second
 
 func set_moving(value: bool) -> void:
 	if is_moving == value:
@@ -194,6 +207,8 @@ func stop_action() -> void:
 	if _action_time_left <= 0.0:
 		return
 	_action_time_left = 0.0
+	if attire != null:
+		attire.rig.end()
 	texture = _base_texture
 	hframes = _base_frames
 	_show_idle(not is_moving)
@@ -203,6 +218,17 @@ func is_playing_action() -> bool:
 	return _action_time_left > 0.0
 
 func _process(delta: float) -> void:
+	# Consume the precise tail of a hero action. A dropped frame must not
+	# leave a somersault inverted or steal the first beat of the next stride.
+	if attire != null and is_playing_action() and delta >= _action_time_left:
+		attire.tick(_action_time_left, _heading, _pace if is_moving else 0.0)
+		delta -= _action_time_left
+		stop_action()
+	_advance_frame(delta)
+	if attire != null:
+		attire.tick(delta, _heading, _pace if is_moving else 0.0)
+
+func _advance_frame(delta: float) -> void:
 	if _action_time_left > 0.0:
 		if _action_time_left <= delta:
 			stop_action()

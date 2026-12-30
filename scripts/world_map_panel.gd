@@ -13,6 +13,7 @@ var region_canvas: Control
 var tab_region: Button
 var tab_world: Button
 
+const Trim := preload("res://scripts/hud_trim.gd")
 const MAP_SIZE := Vector2(596, 258)
 
 func _ready() -> void:
@@ -104,6 +105,11 @@ func _tab(text: String, world: bool) -> Button:
 	button.custom_minimum_size.x = 65
 	button.add_theme_font_size_override("font_size", UiFont.px(9))
 	UiStyle.style_button(button)
+	UiStyle.small_toggle(button)
+	button.add_theme_stylebox_override("disabled", UiStyle.relief("selected", 1))
+	button.add_theme_color_override("font_disabled_color", UiStyle.TITLE)
+	button.add_theme_font_override("font", Trim.FONT)
+	button.add_theme_font_size_override("font_size", 12)
 	button.pressed.connect(func() -> void: show_world(world))
 	return button
 
@@ -119,12 +125,7 @@ func set_world(current_region: String, visited_regions: Dictionary, awake_region
 	overview.set_world(current_region, visited_regions, awake_regions if not awake_regions.is_empty() else overview.awake, badges, route)
 
 func _label(value: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = value
-	label.add_theme_font_size_override("font_size", UiFont.px(font_size))
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+	return Trim.label(value, font_size + 1, color)
 
 func show_region(region: String, hero: Vector2, landmarks: Dictionary, quest: String) -> void:
 	map_view.update_map(region, hero, landmarks)

@@ -7,7 +7,7 @@ const Calling := preload("res://scripts/calling.gd")
 const WIDTH := 156
 const HEIGHT := 40
 const BADGE := Vector2(21, 20)
-const RADIUS := 17.0
+const RADIUS := 18.5
 
 signal hero_requested
 
@@ -82,13 +82,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	Trim.frame(self, Rect2(Vector2.ZERO, size))
+	Trim.frame(self, Rect2(16, 0, size.x - 16, size.y))
 	_draw_portrait()
 	# The purse takes only the space needed by the number, even above 9999.
 	var font := Trim.FONT
 	var amount := str(gold)
 	var width := font.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	var coin_x := WIDTH - 20 - width
+	var coin_x := WIDTH - 23 - width
 	var hero := _name
 	if font.get_string_size(hero, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x > coin_x - 46:
 		while hero.length() > 0 and font.get_string_size(hero + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x > coin_x - 46:
@@ -103,27 +103,19 @@ func _draw() -> void:
 func _draw_portrait() -> void:
 	if portrait != null:
 		draw_polygon(_points, PackedColorArray([Color.WHITE]), _uv, portrait.atlas)
-	draw_arc(BADGE, RADIUS, 0, TAU, 48, Trim.INK, 2.5, true)
-	draw_arc(BADGE, RADIUS, 0, TAU, 48, Trim.TEAL if _hover else Trim.GOLD, 1.2, true)
-	draw_arc(BADGE, RADIUS - 1, PI, TAU, 24, UiStyle.TITLE, 0.5, true)
-	var at := BADGE + Vector2(12, 12)
+	draw_texture_rect(UiStyle.Gilded.texture("halo"), Rect2(BADGE - Vector2(22, 22), Vector2(44, 44)), false)
+	if _hover:
+		draw_arc(BADGE, RADIUS, 0, TAU, 48, Trim.TEAL, 1.0, true)
+	var at := BADGE + Vector2(12, 13)
 	draw_circle(at, 8, Trim.INK, true, -1, true)
-	draw_circle(at, 6.5, Color("11435e"), true, -1, true)
+	draw_circle(at, 6.5, Color("522542"), true, -1, true)
 	draw_texture_rect(Trim.art("level_badge_rim"), Rect2(at - Vector2(8, 8), Vector2(16, 16)), false)
 	draw_string(Trim.FONT, at + Vector2(-7, 3), str(level), HORIZONTAL_ALIGNMENT_CENTER, 14, 11 if level < 10 else 10, Color.WHITE)
 
 func _bar(y: int, ratio: float, caption: String, kind: String, trail: float = 0.0) -> void:
 	ratio = clampf(ratio, 0.0, 1.0)
-	var track := Rect2(51, y, 97, 9)
-	draw_rect(track.grow(1), Color("866543"))
-	draw_rect(track, Trim.INK)
-	draw_rect(Rect2(track.position, Vector2(track.size.x * trail, 9)), Trim.GOLD)
-	var fill := Color("d12e51") if kind == "health" else Color("246dd7")
-	var strong := Rect2(track.position, Vector2(track.size.x * ratio, 9))
-	draw_rect(strong, fill)
-	draw_rect(Rect2(strong.position, Vector2(strong.size.x, 3)), Color(1, 1, 1, 0.24))
-	draw_rect(Rect2(strong.position + Vector2(0, 6), Vector2(strong.size.x, 3)), Color(Trim.INK, 0.34))
-	draw_texture_rect(Trim.art(kind), Rect2(41, y - 2, 13, 13), false)
-	var at := track.position + Vector2(0, 8)
+	Trim.meter(self, Rect2(49, y, 100, 9), ratio, kind, trail)
+	draw_texture_rect(Trim.art(kind), Rect2(40, y - 2.5, 14, 14), false)
+	var at := Vector2(50, y + 8)
 	draw_string_outline(Trim.FONT, at, caption, HORIZONTAL_ALIGNMENT_CENTER, 97, 10, 2, Trim.SHADE)
 	draw_string(Trim.FONT, at, caption, HORIZONTAL_ALIGNMENT_CENTER, 97, 10, Color.WHITE)

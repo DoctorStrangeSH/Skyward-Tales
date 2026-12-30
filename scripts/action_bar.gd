@@ -102,11 +102,11 @@ func _ready() -> void:
 	xp_bar.max_value = 1.0
 	xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color("243860")
+	back.bg_color = Color("211327")
 	back.border_width_bottom = 1
-	back.border_color = Color("4a6081")
+	back.border_color = Color("795449")
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Trim.TEAL
+	fill.bg_color = Color("2bb6bd")
 	fill.border_color = Color("ccfff0")
 	fill.border_width_top = 1
 	xp_bar.add_theme_stylebox_override("background", back)
@@ -142,9 +142,7 @@ func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Butt
 		if large:
 			HotbarSlot.draw_key(button, "Tab", Trim.GOLD))
 	for state in ["normal", "hover", "pressed"]:
-		var tint := Color("12213c") if state == "normal" else Color("165066")
-		var box := UiStyle.inset(tint, UiStyle.SLOT_EDGE if state == "normal" else Trim.TEAL, 0)
-		box.set_corner_radius_all(2)
+		var box := UiStyle.relief("button" if state == "normal" else "selected", 0)
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.pressed.connect(func() -> void: menu_requested.emit(key))
@@ -152,10 +150,13 @@ func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Butt
 
 func _draw() -> void:
 	Trim.frame(self, Rect2(Vector2.ZERO, size))
+	Trim.crest(self, Vector2(size.x * 0.5, 1.1), 35)
+	for x in [2, size.x - 2]:
+		Trim.jewel(self, Vector2(x, size.y * 0.5), 3.2)
 
 func _divider(row: HBoxContainer) -> void:
 	var line := ColorRect.new()
-	line.color = Color("997949")
+	line.color = Color("97745e")
 	line.custom_minimum_size = Vector2(1, 20)
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE

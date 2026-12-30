@@ -60,18 +60,23 @@ func _physics_process(delta: float) -> void:
 	if is_queued_for_deletion():
 		return
 	slow_time_left = maxf(0.0, slow_time_left - delta)
+	shock_time_left = maxf(0.0, shock_time_left - delta)
+	blind_time_left = maxf(0.0, blind_time_left - delta)
 	_refresh_elemental_feedback()
 	if slow_time_left <= 0.0:
 		slow_factor = 1.0
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player == null or not player.is_physics_processing():
+	if player == null or not player.is_physics_processing() or player.get("scene_hold") == true:
+		arts.cancel()
 		velocity = Vector2.ZERO
 		visual.set_moving(false)
 		return
 	var to_player: Vector2 = player.global_position - global_position
 	var distance: float = to_player.length()
 	_choose_state(distance)
+	if arts.tick(delta, player):
+		return
 	var desired: Vector2 = Vector2.ZERO
 	ward_cooldown = maxf(0.0, ward_cooldown - delta)
 	if brain_state == BrainState.CHASE:
@@ -81,11 +86,12 @@ func _physics_process(delta: float) -> void:
 			desired = -to_player.normalized()
 		elif distance > preferred_distance:
 			desired = to_player.normalized()
-		if distance <= shooting_distance and attack_cooldown <= 0.0:
+		if distance <= shooting_distance and attack_cooldown <= 0.0 and blind_time_left <= 0.0:
 			if not _has_world_obstacle(to_player, distance):
 				# A green flash and a crouch telegraph each spell.
 				Vfx.flash(visual, Color(0.6, 1.0, 0.8), 0.25)
 				_pose("lunge")
+				animate_strike(to_player.normalized())
 				_shoot_at(player.global_position)
 				attack_cooldown = attack_cooldown_duration
 	elif brain_state == BrainState.RETURN:

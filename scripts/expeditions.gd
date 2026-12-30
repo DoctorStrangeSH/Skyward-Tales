@@ -418,6 +418,7 @@ func _spawn_warden() -> void:
 	enemy.knockback_resist = maxf(enemy.knockback_resist, 0.8)
 	enemy.visual.scale *= 1.6
 	enemy.combat_feedback.elite = true
+	enemy.set_meta("aspect", "vault_warden")
 	enemy.combat_feedback.elite_name = "♦ Страж хранилища"
 	enemy.combat_feedback.elite_color = Color(0.6, 0.8, 1.0)
 	enemy.combat_feedback.bar_y *= 1.6

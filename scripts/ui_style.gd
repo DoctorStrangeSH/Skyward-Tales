@@ -1,50 +1,34 @@
 extends RefCounted
 class_name UiStyle
 
-## Keep the kit's nine-slice window frames. Standard controls and custom
-## rows share the same button states from the project theme.
+## Shared materials for the adventure journal, portraits and combat HUD.
 const Atlas := preload("res://scripts/ui_atlas.gd")
-const PANEL := "res://assets/ui/panel.png"
-const PANEL_GOLD := "res://assets/ui/panel_gold.png"
+const Gilded := preload("res://scripts/gilded_ui.gd")
 const DISPLAY_FONT := preload("res://assets/fonts/AlegreyaSC-Medium.ttf")
 const TEXT := Color("fff5df")
 const TITLE := Color("ffe0a6")
-const MUTED := Color("c2d0e6")
-const GOLD := Color("eabb73")
+const MUTED := Color("cfc6d7")
+const GOLD := Color("efc077")
 const TEAL := Color("78eee2")
-const SLOT_BG := Color("081329fa")
-const SLOT_EDGE := Color("405374")
+const SLOT_BG := Color("100f24f5")
+const SLOT_EDGE := Color("574962")
 
 static var _cache: Dictionary = {}
 
-static func _box(path: String, margin: int, content: int) -> StyleBox:
-	var key := "%s:%d:%d" % [path, margin, content]
-	if _cache.has(key):
-		return _cache[key]
-	if not ResourceLoader.exists(path):
-		var flat := StyleBoxFlat.new()
-		flat.bg_color = Color(0.055, 0.045, 0.065, 0.98)
-		flat.set_content_margin_all(content)
-		return flat
-	var box := StyleBoxTexture.new()
-	box.texture = load(path)
-	# Keep the approved ornate frames; quiet their bright navy/gold colours.
-	box.modulate_color = Color(0.82, 0.87, 0.99, 1.0)
-	box.texture_margin_left = margin
-	box.texture_margin_top = margin
-	box.texture_margin_right = margin
-	box.texture_margin_bottom = margin
+static func relief(face: String, content: int) -> StyleBox:
+	var box := Gilded.new()
+	box.face = face
 	box.set_content_margin_all(content)
-	_cache[key] = box
 	return box
 
-## Big windows (journal, bag, skills, pause, dialogue).
 static func panel(gold: bool = false, content: int = 9) -> StyleBox:
-	return _box(PANEL_GOLD, 14, maxi(content, 11)) if gold else _box(PANEL, 8, content)
+	var padding := maxi(content, 11) if gold else content
+	if not _cache.has(padding):
+		_cache[padding] = relief("frame", padding)
+	return _cache[padding]
 
-## Small HUD frames (spell bar, toasts).
 static func small_panel() -> StyleBox:
-	return _box(PANEL, 8, 5)
+	return panel(false, 5)
 
 static func button_box(state: String) -> StyleBox:
 	return ThemeDB.get_project_theme().get_stylebox(state, "Button")
@@ -59,15 +43,11 @@ static func style_button(button: Button) -> void:
 ## Compact toggle (tabs, 1–4 slot buttons): gold when pressed.
 static func small_toggle(button: Button) -> void:
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		var box := StyleBoxFlat.new()
-		box.set_corner_radius_all(2)
-		box.set_content_margin_all(1)
-		box.set_border_width_all(1)
-		var on: bool = state.contains("pressed")
-		box.bg_color = Color("11506a") if on else (Color("193556") if state == "hover" else SLOT_BG)
-		box.border_color = GOLD if on else (TEAL if state == "hover" else SLOT_EDGE)
+		var face := "selected" if state.contains("pressed") else ("hover" if state == "hover" else "button")
+		var box := relief(face, 1)
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", button_box("focus"))
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_color_override("font_color", MUTED)
 	button.add_theme_color_override("font_pressed_color", Color(1, 0.95, 0.75))

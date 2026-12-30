@@ -199,7 +199,7 @@ func sword_slash() -> bool:
 	var finisher := game._combo_step == 2
 	var anim := "spin" if finisher else ("slash1" if game._combo_step == 0 else "slash2")
 	var windup := WINDUP_FINISHER if finisher else windup_time()
-	game.player.visual.play_named(anim, 0.36 if finisher else 0.28)
+	game.player.visual.play_named(anim, 0.36 if finisher else 0.28, windup)
 	_swing = {"kind": "finisher" if finisher else "slash", "direction": direction, "time": windup, "reverse": game._combo_step == 1,
 		"damage": game.player.get_melee_damage() + (2 if game._combo_step == 1 else 0)}
 	GameAudio.play("dash", -10.0, 0.15)
@@ -212,7 +212,7 @@ func sword_slash() -> bool:
 func sword_spin(precise: bool = false) -> bool:
 	if game.player.health <= 0 or game.player.dodge_time_left > 0.0 or swinging():
 		return false
-	game.player.visual.play_named("spin", 0.42)
+	game.player.visual.play_named("spin", 0.42, WINDUP_SPIN)
 	var multiplier := 1.8 + 0.45 * float(game.player.talents.get("whirl_master", 0))
 	if precise:
 		multiplier *= PERFECT_MULT
@@ -400,7 +400,7 @@ func _bow_press() -> void:
 		return
 	game._bow_holding = true
 	game._bow_held = 0.0
-	game.player.visual.play_named("charge", 30.0)
+	game.player.visual.play_named("charge", 30.0, SkywardGame.AIM_TIME)
 
 func _update_bow(delta: float) -> void:
 	if not game._bow_holding:

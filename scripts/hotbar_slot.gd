@@ -67,22 +67,22 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 
 func _draw() -> void:
 	var unavailable := not locked.is_empty() or count == 0
-	var edge := UiStyle.SLOT_EDGE if unavailable else Color("947550")
-	var tint := Color("172643") if not _hover else Color("165066")
-	var frame := Rect2(Vector2(0, 0), SIZE)
-	draw_rect(frame, Trim.INK)
-	draw_rect(frame.grow(-1), tint)
-	draw_rect(frame, Trim.TEAL if _hover else edge, false, 1)
-	draw_rect(Rect2(1, 19, SIZE.x - 2, SIZE.y - 20), Trim.INK)
+	var frame := UiStyle.Gilded.texture("lit" if _hover else "cell")
+	draw_texture_rect(frame, Rect2(Vector2.ZERO, SIZE), false, Color("afa9c7") if unavailable else Color.WHITE)
 	if icon != null:
 		var color := Color("8792a9") if unavailable else Color.WHITE
-		draw_texture_rect(icon, Rect2(3, 1, 18, 18), false, color)
+		var extent := Rect2(2, 1, 20, 20)
+		draw_texture_rect(icon, extent, false, color)
 	elif skill_index >= 0:
-		draw_texture_rect(Trim.art("experience"), Rect2(4, 2, 16, 16), false, Color("9bb9e18c"))
+		draw_texture_rect(Trim.art("experience"), Rect2(4, 3, 16, 16), false, Color("c9978a5e"))
+		draw_line(Vector2(8.5, 11), Vector2(15.5, 11), Color("dcc594"), 1.1)
+		draw_line(Vector2(12, 7.5), Vector2(12, 14.5), Color("dcc594"), 1.1)
 	if cooldown > 0.0:
-		var shade_height := 18.0 * clampf(cooldown, 0, 1)
-		draw_rect(Rect2(1, 19 - shade_height, SIZE.x - 2, shade_height), Trim.SHADE)
-		draw_rect(Rect2(1, 19 - shade_height, SIZE.x - 2, 1), Trim.TEAL)
+		var center := Vector2(12, 10.5)
+		var end := TAU * clampf(cooldown, 0, 1) - PI / 2.0
+		draw_circle(center, 9.0, Color("080b2090"), true, -1.0, true)
+		draw_arc(center, 8.5, -PI / 2.0, end, 36, Trim.TEAL, 1.4, true)
+		draw_circle(center + Vector2.from_angle(end) * 8.5, 1.3, Color.WHITE, true, -1.0, true)
 	draw_key(self, "Пробел" if key_text == "Пр" else key_text, Color.WHITE if _hover else UiStyle.TITLE)
 	var corner := note if not note.is_empty() else (str(count) if count >= 0 else "")
 	if not locked.is_empty():

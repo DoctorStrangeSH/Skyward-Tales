@@ -96,7 +96,9 @@ static func dissolve(parent: Node, sprite: Sprite2D) -> void:
 	ghost.frame = sprite.frame
 	ghost.offset = sprite.offset
 	ghost.scale = sprite.global_scale
-	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.texture_filter = sprite.texture_filter
+	ghost.flip_h = sprite.flip_h
+	ghost.rotation = sprite.global_rotation
 	ghost.modulate = Color(1.6, 1.6, 1.6, 0.95)
 	parent.add_child(ghost)
 	ghost.global_position = sprite.global_position

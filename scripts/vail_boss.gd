@@ -43,6 +43,8 @@ func take_damage(amount: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	if not arts.phase.is_empty():
+		return
 	if health <= 0 or is_queued_for_deletion():
 		return
 	blink_in -= delta * (1.5 if enraged else 1.0)

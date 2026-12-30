@@ -26,6 +26,7 @@ var _clock: float = 0.0
 static func attach(target: SlimeEnemy, owner_game: SkywardGame, kind: String) -> BossMechanics:
 	var mech := BossMechanics.new()
 	mech.style = kind
+	target.set_meta("aspect", kind)
 	mech.boss = target
 	mech.game = owner_game
 	target.add_child(mech)
@@ -73,6 +74,7 @@ func _raise_shield() -> void:
 		var anchor := game.spawn_enemy("wisp", at)
 		if anchor == null:
 			continue
+		anchor.set_meta("aspect", "pattern_anchor")
 		anchor.set_meta("rift_echo", true)
 		anchor.max_health = maxi(20, roundi(boss.max_health * ANCHOR_SHARE))
 		anchor.health = anchor.max_health
@@ -107,6 +109,7 @@ func _abyss(delta: float) -> void:
 			var copy := game.spawn_enemy(kind, boss.global_position + Vector2(side * 50, 10))
 			if copy == null:
 				continue
+			copy.set_meta("aspect", "abyss_mirror")
 			copy.set_meta("vault", true)
 			copy.max_health = maxi(30, boss.max_health / 5)
 			copy.health = copy.max_health

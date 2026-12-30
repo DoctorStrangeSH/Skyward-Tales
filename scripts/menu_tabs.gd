@@ -39,21 +39,18 @@ func _ready() -> void:
 		UiStyle.small_toggle(button)
 		var tab_id: String = entry[0]
 		var path := str({"activities": "icons/fair_wreath.png", "calendar": "icons/song_scroll.png"}.get(tab_id, "ui/menu_%s.png" % tab_id))
-		button.icon = WorldArt.texture(path)
+		var illustrations := {"hero": "equipment", "journal": "quests", "map": "map", "talents": "experience", "bestiary": "bestiary", "craft": "anvil"}
+		button.icon = Trim.art(illustrations[tab_id]) if illustrations.has(tab_id) else WorldArt.texture(path)
 		button.add_theme_constant_override("icon_max_width", 12)
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
-			var on: bool = state.contains("pressed")
-			var tint := Color("11506a") if on else (Color("193556") if state == "hover" else UiStyle.SLOT_BG)
-			var box := UiStyle.inset(tint, UiStyle.GOLD if on else UiStyle.SLOT_EDGE, 1)
+			var box := button.get_theme_stylebox(state)
 			box.content_margin_left = 3
 			box.content_margin_right = 17
-			box.border_width_bottom = 2 if on else 1
-			button.add_theme_stylebox_override(state, box)
 		var key := Trim.label(entry[2], 10, UiStyle.TEAL)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key.add_theme_stylebox_override("normal", UiStyle.inset(Color("0b1321"), Color("36505a"), 0))
+		key.add_theme_stylebox_override("normal", UiStyle.inset(Color("0f1024"), Color("52465a"), 0))
 		button.add_child(key)
 		key.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		key.offset_left = -14

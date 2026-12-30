@@ -34,6 +34,8 @@ func take_damage(amount: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	if not arts.phase.is_empty():
+		return
 	gust_in -= delta * (1.5 if enraged else 1.0)
 	if gust_in <= 0.0:
 		gust_in = GUST_INTERVAL

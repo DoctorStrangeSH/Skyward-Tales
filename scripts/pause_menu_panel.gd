@@ -8,6 +8,7 @@ signal save_requested
 signal load_requested
 signal menu_requested
 
+const Trim := preload("res://scripts/hud_trim.gd")
 const CONTROLS := [
 	["WASD / стрелки", "движение"],
 	["ЛКМ", "удар или выстрел. Отпустите на золоте для +25%"],
@@ -61,12 +62,12 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 2)
 	for row in CONTROLS:
-		var key := UiStyle.label(row[0], 9, UiStyle.TEAL)
+		var key := Trim.label(row[0], 10, UiStyle.TEAL)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.custom_minimum_size.x = 94
 		key.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, Color("38485b"), 0))
 		grid.add_child(key)
-		grid.add_child(UiStyle.label(row[1], 9))
+		grid.add_child(Trim.label(row[1], 10, UiStyle.TEXT))
 	controls_page.add_child(grid)
 	_button(controls_page, "Назад", func() -> void: show_page(main_page))
 
@@ -104,6 +105,7 @@ func _page(title: String, illustrated: bool = false) -> VBoxContainer:
 	var label := UiStyle.heading(title, 18 if illustrated else 16)
 	if illustrated:
 		var banner := MenuTabs.landscape(Rect2(0, 0, 1672, 490), 66, Color("d7d6e5"))
+		Trim.mount(banner)
 		banner.add_child(label)
 		label.position = Vector2(14, 20)
 		box.add_child(banner)
@@ -116,13 +118,14 @@ func _page(title: String, illustrated: bool = false) -> VBoxContainer:
 func _button(parent: VBoxContainer, title: String, callback: Callable, primary: bool = false) -> void:
 	var button := Button.new()
 	button.text = title
-	UiStyle.style_button(button)
+	UiStyle.small_toggle(button)
 	button.custom_minimum_size.y = 25 if primary else 20
 	if primary:
-		button.add_theme_stylebox_override("normal", UiStyle.inset(Color("184548"), UiStyle.TEAL))
+		button.add_theme_stylebox_override("normal", UiStyle.relief("selected", 1))
 		button.add_theme_color_override("font_color", Color("d2fff5"))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", UiFont.px(10))
+	button.add_theme_font_override("font", Trim.FONT)
+	button.add_theme_font_size_override("font_size", 14 if primary else 12)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.pressed.connect(callback)
 	parent.add_child(button)

@@ -38,7 +38,10 @@ func _physics_process(delta: float) -> void:
 	if slow_time_left <= 0.0:
 		slow_factor = 1.0
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player == null:
+	if player == null or not player.is_physics_processing() or player.get("scene_hold") == true:
+		arts.cancel()
+		return
+	if arts.tick(delta, player):
 		return
 	var away: Vector2 = global_position - player.global_position
 	var desired := Vector2.ZERO

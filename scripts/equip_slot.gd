@@ -52,7 +52,8 @@ func setup(player: PlayerCharacter, slot_id: String) -> void:
 	disabled = item_id.is_empty()
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if disabled else Control.CURSOR_POINTING_HAND
 	if disabled and SILHOUETTES.has(slot):
-		_silhouette = WorldArt.texture("icons/%s.png" % SILHOUETTES[slot])
+		_silhouette = UiStyle.Atlas.icon("icons/%s.png" % SILHOUETTES[slot])
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tooltip_text = "%s: %s" % [NAMES.get(slot, slot), player.get_item_name(item_id) if not item_id.is_empty() else ("занята двуручным оружием" if blocked else "пусто — перетащите сюда предмет")]
 	queue_redraw()
 

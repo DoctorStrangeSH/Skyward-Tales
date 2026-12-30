@@ -308,6 +308,7 @@ func _spawn(kind: String, at: Vector2, champion: bool) -> void:
 	var health := health_mult() * (1.5 if rule == "iron" else 1.0) * (0.65 if rule == "swarm" else 1.0)
 	var damage := damage_mult() * (1.3 if rule == "fury" else 1.0)
 	if champion:
+		foe.set_meta("aspect", "tower_champion")
 		health *= 6.0
 		damage *= 1.3
 		foe.visual.scale *= 1.6

@@ -9,6 +9,7 @@ const INVENTORY_CONSUMABLE_IDS := ["health_potion", "mana_potion", "starlight_es
 
 var status_label: Label
 var toasts: ToastStack
+var boss_hud := preload("res://scripts/boss_hud.gd").new()
 var vitals: HudVitals
 var quest_label: Label
 var side_quest_label: Label
@@ -17,6 +18,7 @@ var buff_label: Label
 var buff_bar: BuffBar
 var message_label: Label
 var prompt_label: Label
+var _book_shade: ColorRect
 var dialogue_panel: PanelContainer
 var dialogue_label: Label
 var dialogue_speaker_label: Label
@@ -148,6 +150,10 @@ func _ready() -> void:
 	root.add_child(_navigation)
 	quest_tracker = QuestTracker.new()
 	_navigation.add_child(quest_tracker)
+	quest_tracker.quest_requested.connect(func(id: String, main: bool) -> void:
+		menu_key_requested.emit(KEY_J)
+		if journal_visible:
+			journal_view.show_tab("main" if main else "side", id))
 	buff_label = _make_label("", 9, Color(0.72, 1.0, 0.72))
 	buff_label.position = Vector2(486, 126)
 	buff_label.size = Vector2(132, 30)
@@ -161,6 +167,14 @@ func _ready() -> void:
 	minimap = preload("res://scripts/world_minimap.gd").new() as WorldMinimap
 	minimap.position = Vector2(634 - WorldMinimap.HUD_SIZE.x, 6)
 	_navigation.add_child(minimap)
+	minimap.open_map_requested.connect(func() -> void: menu_key_requested.emit(KEY_M))
+
+	_book_shade = ColorRect.new()
+	_book_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_shade.color = Color("060516bc")
+	_book_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_book_shade.visible = false
+	root.add_child(_book_shade)
 
 	world_map_view = WorldMapPanel.new()
 	root.add_child(world_map_view)
@@ -229,6 +243,7 @@ func _ready() -> void:
 	var notice_x := vitals.position.x + vitals.size.x + 8
 	toasts.position = Vector2(notice_x, 8)
 	toasts.size = Vector2(minimap.position.x - notice_x - 8, 60)
+	root.add_child(boss_hud)
 	root.add_child(toasts)
 
 	prompt_label = _make_label("", 9, Color(0.97, 0.97, 0.9))
@@ -328,6 +343,7 @@ func _ready() -> void:
 	_build_dialogue(root)
 
 const Faces := preload("res://scripts/face_atlas.gd")
+const Trim := preload("res://scripts/hud_trim.gd")
 const DIALOGUE_FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
 var _conversation: ScrollContainer
 var _lines: VBoxContainer
@@ -350,6 +366,7 @@ func _build_dialogue(root: Control) -> void:
 	row.add_child(frame)
 	dialogue_portrait = UiStyle.icon("", 78)
 	frame.add_child(dialogue_portrait)
+	Trim.mount(dialogue_portrait)
 	# Merchants and the settlement board can offer more answers than fit
 	# on screen. Cap their column and let the wheel or focus reveal the rest.
 	_conversation = ScrollContainer.new()
@@ -375,7 +392,7 @@ func _build_dialogue(root: Control) -> void:
 	dialogue_choices_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_choices_container.add_theme_constant_override("separation", 2)
 	_lines.add_child(dialogue_choices_container)
-	dialogue_hint_label = UiStyle.label("E — продолжить", 9, UiStyle.TEAL)
+	dialogue_hint_label = Trim.label("E — продолжить", 11, UiStyle.TEAL)
 	dialogue_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lines.add_child(dialogue_hint_label)
 	dialogue_panel.visible = false
@@ -390,7 +407,14 @@ func _process(delta: float) -> void:
 	# Don't leave fragments of the HUD behind books or dialogue choices.
 	# The purse stays visible while shopping.
 	var book_open := inventory_open or crafting_visible or world_map_visible or overlay_visible()
+	_book_shade.visible = book_open or defeat_visible
 	toasts.visible = not book_open
+	var game := get_parent() as SkywardGame
+	if game != null and not book_open and not dialogue_visible and not _letterbox_active:
+		boss_hud.track(game.player, delta)
+	else:
+		boss_hud.visible = false
+	toasts.position.y = 64.0 if boss_hud.visible else 8.0
 	vitals.visible = not book_open
 	action_bar.visible = not book_open and not dialogue_visible
 	var tall_dialogue := dialogue_visible and dialogue_panel.position.y <= maxf(buff_bar.get_rect().end.y, quest_tracker.get_rect().end.y)
@@ -982,7 +1006,9 @@ func show_dialogue_choices(speaker: String, message: String, choices: Array[Dict
 	_layout_dialogue()
 
 func _style_choice(button: Button) -> void:
-	UiStyle.style_button(button)
+	UiStyle.small_toggle(button)
+	for state in ["normal", "hover", "pressed"]:
+		button.get_theme_stylebox(state).content_margin_left = 6
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_override("font", DIALOGUE_FONT)

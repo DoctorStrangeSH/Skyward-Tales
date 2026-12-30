@@ -26,10 +26,10 @@ func _run() -> void:
 		return
 	hud.toggle_bestiary(entries, {})
 	hud.toggle_bestiary(entries, {"slime": true})
-	if not _check(hud.bestiary_list.get_child_count() == 2, "discovered enemy must show details"):
+	if not _check(hud.bestiary_list.get_child_count() == 1 and hud.bestiary_view.selected == "slime" and hud.bestiary_view.painting.texture != null, "discovered enemy must show details"):
 		return
-	var info: Label = hud.bestiary_list.get_child(1) as Label
-	if not _check(info != null and info.text.contains("Слабость: Огонь"), "details missing"):
+	var info: Label = hud.bestiary_view.weakness
+	if not _check(info != null and info.text.contains("Слабость") and info.text.contains("Огонь"), "details missing"):
 		return
 	print("BESTIARY PANEL OK: hidden/discovered content and HUD aliases")
 	quit(0)
