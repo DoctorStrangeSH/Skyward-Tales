@@ -1,8 +1,7 @@
 extends RefCounted
 
-## Shared mipmapped regions for the illustrated portraits and ability icons.
+## Shared mipmapped regions for inventory items and abilities.
 ## Reuse the same region on the bar, in the book and while dragging.
-const PORTRAITS := preload("res://assets/ui/callings.png")
 const ABILITIES := preload("res://assets/ui/abilities.png")
 const EQUIPMENT := preload("res://assets/ui/equipment.png")
 const ITEMS := {
@@ -26,9 +25,6 @@ const ICONS := {
 }
 static var _sheets := {}
 static var _icons := {}
-
-static func portrait(index: int) -> Texture2D:
-	return _region(PORTRAITS, Vector2i(3, 2), index)
 
 static func icon(path: String) -> Texture2D:
 	if path.is_empty():

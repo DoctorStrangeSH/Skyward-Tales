@@ -44,6 +44,7 @@ static func identify(foe: SlimeEnemy) -> String:
 func _ready() -> void:
 	_actor = get_parent() as SlimeEnemy
 	top_level = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = -1
 	hide()
 
@@ -250,7 +251,7 @@ func _draw() -> void:
 		var lead := windup if zone.delay <= 0.0 else minf(windup, 0.57)
 		var t := elapsed - (windup + zone.delay - lead)
 		if t >= 0.0 and t < lead + Marks.AFTER:
-			Marks.paint(self, zone, t, lead, _tint)
+			Marks.paint(self, zone, t, lead, _tint, _element)
 	if elapsed < windup:
 		Marks.gather(self, _actor.global_position - global_position, progress, _tint, _boss or _legend)
 

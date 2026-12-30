@@ -11,6 +11,14 @@ func _fail(reason: String) -> void:
 	push_error("CHIBI TEST FAILED: " + reason)
 	quit(1)
 
+## Keep the temporary node iteration outside the coroutine so the script
+## references are released before waiting for Mira's throw.
+func _smith_at_work(game: SkywardGame) -> bool:
+	for node in game.get_children():
+		if node is WorldNpc and node.npc_id == "blacksmith":
+			return node.visual != null and node.visual.chibi_id == "blacksmith" and node.visual.hframes == 8
+	return false
+
 func _run() -> void:
 	for id in ["hero_f", "hero_m", "cartographer", "elder", "merchant", "hunter", "blacksmith", "miner", "grove_warden", "archivist", "vail", "herbalist", "alchemist"]:
 		if not DirectionalSprite.has_chibi(id):
@@ -42,10 +50,8 @@ func _run() -> void:
 	hero.play_cast(Vector2.RIGHT)
 	if hero.visual.hframes != 5:
 		return _fail("casting plays the charge")
-	for node in game.get_children():
-		if node is WorldNpc and node.npc_id == "blacksmith":
-			if node.visual.chibi_id != "blacksmith" or node.visual.hframes != 8:
-				return _fail("Borin works at his anvil")
+	if not _smith_at_work(game):
+		return _fail("Borin works at his anvil")
 	game.ensure_companion()
 	game.spawn_enemy("slime", game.companion.global_position + Vector2(60, 0))
 	game.companion.attack_ready_in = 0.0

@@ -26,8 +26,10 @@ func _run() -> void:
 		game.story.skip()
 	game.player.open_calling("blade")
 	game.player.set_physics_process(false)
+	game.player.visual.set_direction_vector(game.player.facing)
 	game.hud.set_letterbox(false)
 	game.quests.start_quest("main_prologue")
+	game._refresh_hud()
 	game.hud.toasts.clear()
 	_hide_title(game)
 	for entry in [
@@ -53,7 +55,7 @@ func _run() -> void:
 			quit(1)
 			return
 		if str(entry[0]) in ["greenreach_waterfall", "greenreach_grove"]:
-			screenshot.resize(1280, 720, Image.INTERPOLATE_NEAREST)
+			screenshot.resize(1280, roundi(1280.0 * screenshot.get_height() / screenshot.get_width()), Image.INTERPOLATE_LANCZOS)
 			if screenshot.save_jpg(out_dir.path_join("greenreach_preview.jpg" if str(entry[0]) == "greenreach_waterfall" else "greenreach_grove.jpg"), 0.94) != OK:
 				quit(1)
 				return

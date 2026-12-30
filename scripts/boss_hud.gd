@@ -7,7 +7,6 @@ const Beasts := preload("res://scripts/beast_atlas.gd")
 const Trim := preload("res://scripts/hud_trim.gd")
 const WIDTH := 256.0
 const HEIGHT := 36.0
-const SCREEN := Rect2(-20, -32, 680, 424)
 const PORTRAIT := Vector2(20, 18)
 
 var target: SlimeEnemy:
@@ -47,7 +46,9 @@ func _nearby(enemy: SlimeEnemy, hero: PlayerCharacter) -> bool:
 	var range_limit := enemy.give_up_radius if enemy == target else enemy.detection_radius
 	if distance > range_limit:
 		return false
-	var area := SCREEN.grow(40) if enemy == target else SCREEN
+	var area := get_viewport_rect().grow_individual(20, 32, 20, 32)
+	if enemy == target:
+		area = area.grow(40)
 	return area.has_point(enemy.get_global_transform_with_canvas().origin)
 
 func _find(hero: PlayerCharacter) -> SlimeEnemy:
@@ -121,27 +122,23 @@ func track(hero: PlayerCharacter, delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	Trim.frame(self, Rect2(16, 0, size.x - 16, size.y))
-	draw_circle(PORTRAIT, 16, Color("53213d"), true, -1.0, true)
-	draw_circle(PORTRAIT, 13, Color("361432"), true, -1.0, true)
-	draw_texture_rect(UiStyle.Gilded.texture("halo"), Rect2(PORTRAIT - Vector2(20, 20), Vector2(40, 40)), false)
+	Trim.frame(self, Rect2(Vector2.ZERO, size))
 	draw_texture_rect(_face if _face != null else Trim.art("bestiary"), Rect2(PORTRAIT - Vector2(16, 16), Vector2(32, 32)), false)
 	var ratio := clampf(float(_hp) / _max_hp, 0, 1)
 	var state := _state if not _state.is_empty() else "%d%%" % ceili(ratio * 100)
 	var highlight := Color("ff937e") if state == "Ярость" else Trim.TEAL if not _state.is_empty() else UiStyle.TITLE
 	draw_string(Trim.FONT, Vector2(0, 14), state, HORIZONTAL_ALIGNMENT_RIGHT, WIDTH - 10, 11, highlight)
 	var available := WIDTH - 56 - Trim.FONT.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var font := UiStyle.DISPLAY_FONT
-	var font_size := 13
+	var font := Trim.FONT
+	var font_size := 12
 	while font_size > 9 and font.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > available:
 		font_size -= 1
 	draw_string(font, Vector2(41, 14), _title, HORIZONTAL_ALIGNMENT_LEFT, available, font_size, Trim.TEXT)
 	var meter := Rect2(42, 19, WIDTH - 54, 9)
 	Trim.meter(self, meter, ratio, "health", _trace)
-	var count := "%d / %d" % [_hp, _max_hp]
+	var count := "%d/%d" % [_hp, _max_hp]
 	var at := meter.position + Vector2(0, 8)
-	draw_string_outline(Trim.FONT, at, count, HORIZONTAL_ALIGNMENT_CENTER, meter.size.x, 10, 2, Trim.INK)
-	draw_string(Trim.FONT, at, count, HORIZONTAL_ALIGNMENT_CENTER, meter.size.x, 10, Color.WHITE)
+	Trim.counter(self, at, meter.size.x, count, 9, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
 	if not attack_title.is_empty():
 		_draw_windup()

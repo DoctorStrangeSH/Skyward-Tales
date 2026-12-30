@@ -13,11 +13,11 @@ var entries: Array = []
 var extra: Array = []
 
 func _ready() -> void:
-	position = Vector2(6, HudVitals.HEIGHT + 9)
+	position = Vector2(5, HudVitals.HEIGHT + 14)
 	custom_minimum_size = Vector2(HudVitals.WIDTH, 0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxEmpty.new()
-	style.set_content_margin_all(3)
+	style.set_content_margin_all(2)
 	add_theme_stylebox_override("panel", style)
 	rows = VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 3)
@@ -29,13 +29,9 @@ func _ready() -> void:
 func _draw() -> void:
 	if size.x <= 0 or size.y <= 0:
 		return
-	var shade := Color("100f24eb")
-	var end := Color(shade, 0)
+	var shade := Color("21141d9c")
 	var points := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	draw_polygon(points, PackedColorArray([shade, Color(shade, 0.14), Color(shade, 0.14), shade]))
-	for y in [0.0, size.y]:
-		draw_polyline_colors(PackedVector2Array([Vector2(0, y), Vector2(size.x, y)]), PackedColorArray([Trim.GOLD, end]), 0.8)
-	draw_line(Vector2.ZERO, Vector2(0, size.y), Color("af8051"), 0.8)
+	draw_polygon(points, PackedColorArray([shade, Color(shade, 0.29), Color(shade, 0.29), shade]))
 
 func refresh(quests: QuestManager) -> void:
 	var data := QuestJournalPanel.build_entries(quests)
@@ -78,13 +74,14 @@ func _add_row(entry: Dictionary) -> void:
 		sprite = "track_pin"
 	elif entry.get("contract", false):
 		sprite = "repeatable"
-	var icon := UiStyle.icon("" if sprite == "star" else "ui/hud/%s.png" % sprite, 14)
+	var icon := UiStyle.icon("" if sprite == "star" else "ui/hud/%s.png" % sprite, 12)
 	if sprite == "star":
 		icon.draw.connect(_draw_star.bind(icon))
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(icon)
-	var title := Trim.label(str(entry["title"]), 11, UiStyle.TITLE if entry["main"] and not complete else color)
+	var title := UiStyle.label(str(entry["title"]), 9, UiStyle.TITLE if entry["main"] and not complete else color)
+	title.add_theme_font_override("font", ThemeDB.fallback_font)
 	title.add_theme_color_override("font_outline_color", Trim.SHADE)
 	title.add_theme_constant_override("outline_size", 2)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -107,7 +104,7 @@ func _add_row(entry: Dictionary) -> void:
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = color
 		var back := StyleBoxFlat.new()
-		back.bg_color = Color("393951")
+		back.bg_color = Color("412632")
 		bar.add_theme_stylebox_override("fill", fill)
 		bar.add_theme_stylebox_override("background", back)
 		rows.add_child(bar)
@@ -123,7 +120,7 @@ func _draw_star(icon: Control) -> void:
 	var center := icon.size * 0.5
 	var points := PackedVector2Array()
 	for i in 10:
-		var radius := 7.0 if i % 2 == 0 else 3.2
+		var radius := 5.3 if i % 2 == 0 else 2.45
 		points.append(center + Vector2.UP.rotated(i * TAU / 10.0) * radius)
 	icon.draw_circle(center, 7.0, Color("fdb14040"))
 	icon.draw_polyline(points + PackedVector2Array([points[0]]), Color("362333"), 2.0)

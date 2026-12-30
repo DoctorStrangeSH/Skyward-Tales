@@ -65,7 +65,7 @@ func _ready() -> void:
 		var key := Trim.label(row[0], 10, UiStyle.TEAL)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.custom_minimum_size.x = 94
-		key.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, Color("38485b"), 0))
+		key.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 0))
 		grid.add_child(key)
 		grid.add_child(Trim.label(row[1], 10, UiStyle.TEXT))
 	controls_page.add_child(grid)
@@ -86,11 +86,14 @@ func _ready() -> void:
 	# changes without participating in the container's minimum size.
 	var shade := Node2D.new()
 	shade.show_behind_parent = true
-	shade.draw.connect(func() -> void: shade.draw_rect(Rect2(0, 0, 640, 360), Color("060b1cb0")))
+	shade.draw.connect(func() -> void: shade.draw_rect(get_viewport_rect(), Color("170d13b0")))
 	add_child(shade)
-	resized.connect(func() -> void:
-		position = ((Vector2(640, 360) - size) / 2.0).round()
-		shade.position = -position)
+	var center := func() -> void:
+		position = ((get_viewport_rect().size - size) / 2.0).round()
+		shade.position = -position
+		shade.queue_redraw()
+	resized.connect(center)
+	get_viewport().size_changed.connect(center)
 	show_page(main_page)
 	visible = false
 
@@ -122,7 +125,7 @@ func _button(parent: VBoxContainer, title: String, callback: Callable, primary: 
 	button.custom_minimum_size.y = 25 if primary else 20
 	if primary:
 		button.add_theme_stylebox_override("normal", UiStyle.relief("selected", 1))
-		button.add_theme_color_override("font_color", Color("d2fff5"))
+		button.add_theme_color_override("font_color", Color("fff2c7"))
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", Trim.FONT)
 	button.add_theme_font_size_override("font_size", 14 if primary else 12)

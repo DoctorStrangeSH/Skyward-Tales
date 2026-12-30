@@ -79,7 +79,7 @@ func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, 
 
 func _apply_style() -> void:
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var tint := Color("0d1f39").lerp(rarity_color, 0.08)
+		var tint := Color("21161e").lerp(rarity_color, 0.08)
 		var edge := UiStyle.SLOT_EDGE.lerp(rarity_color, 0.8)
 		var box := UiStyle.inset(tint if state != "hover" else tint.lightened(0.13), edge if state != "hover" else UiStyle.TITLE, 2)
 		box.set_border_width_all(2 if state == "hover" or quest_item else 1)

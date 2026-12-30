@@ -70,7 +70,7 @@ func _legend() -> Control:
 	legend.custom_minimum_size.x = MAP_SIZE.x
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", UiFont.px(8))
-	legend.add_theme_color_override("font_color", Color("b8cedf"))
+	legend.add_theme_color_override("font_color", Color("dfc6ad"))
 	legend.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	legend.add_theme_constant_override("outline_size", 3)
 	legend.position = Vector2(0, MAP_SIZE.y - 13)

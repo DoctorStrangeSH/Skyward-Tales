@@ -13,7 +13,11 @@ func _ready() -> void:
 	stretch_mode = TextureRect.STRETCH_SCALE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Keep the hero and the castle in proportion on a tall display.
+	# Resize this whole illustration so the waterfall particles and
+	# glints keep their positions relative to the painted landmarks.
+	get_viewport().size_changed.connect(_cover)
+	_cover()
 	_glow = GradientTexture2D.new()
 	_glow.fill = GradientTexture2D.FILL_RADIAL
 	_glow.fill_from = Vector2(0.5, 0.5)
@@ -25,6 +29,12 @@ func _ready() -> void:
 	rng.seed = 57239
 	for i in 58:
 		_sparks.append(Vector4(rng.randf(), rng.randf(), rng.randf_range(0.6, 1.6), rng.randf() * TAU))
+
+func _cover() -> void:
+	var visible_size := get_viewport_rect().size
+	var ratio := visible_size / texture.get_size()
+	size = (texture.get_size() * maxf(ratio.x, ratio.y)).ceil()
+	position = ((visible_size - size) * Vector2(0.67, 0.50)).round()
 
 func _process(delta: float) -> void:
 	_time += delta

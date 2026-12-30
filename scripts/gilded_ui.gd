@@ -14,68 +14,74 @@ const DEFINITIONS := """
  <stop offset=".70" stop-color="#ffc666"/><stop offset="1" stop-color="#a36034"/>
  </linearGradient>
  <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
- <stop stop-color="#534268"/><stop offset=".16" stop-color="#282846"/><stop offset=".51" stop-color="#191a34"/>
- <stop offset=".85" stop-color="#111327"/><stop offset="1" stop-color="#301d33"/>
+ <stop stop-color="#533531"/><stop offset=".13" stop-color="#36222b"/><stop offset=".45" stop-color="#271d28"/>
+ <stop offset=".8" stop-color="#251b24"/><stop offset="1" stop-color="#40292c"/>
  </linearGradient>
  <linearGradient id="tab" x1="0" y1="0" x2="0" y2="1">
- <stop stop-color="#354465"/><stop offset=".42" stop-color="#1b2648"/><stop offset="1" stop-color="#0e162a"/>
+ <stop stop-color="#704638"/><stop offset=".25" stop-color="#4c3030"/><stop offset="1" stop-color="#281921"/>
  </linearGradient>
  <linearGradient id="active" x1="0" y1="0" x2="0" y2="1">
- <stop stop-color="#67e0ce"/><stop offset=".13" stop-color="#257880"/>
- <stop offset=".54" stop-color="#164558"/><stop offset="1" stop-color="#142943"/>
+ <stop stop-color="#c18140"/><stop offset=".23" stop-color="#8f4e2c"/>
+ <stop offset=".7" stop-color="#693426"/><stop offset="1" stop-color="#3d2324"/>
  </linearGradient>
  <radialGradient id="gem" cx=".28" cy=".2" r=".82">
- <stop stop-color="#fffbd0"/><stop offset=".19" stop-color="#a7fff5"/><stop offset=".55" stop-color="#1cb9b4"/><stop offset="1" stop-color="#064668"/>
+ <stop stop-color="#fffbd0"/><stop offset=".19" stop-color="#b9e398"/><stop offset=".55" stop-color="#327553"/><stop offset="1" stop-color="#104035"/>
  </radialGradient>
- <radialGradient id="slot" cx=".52" cy=".44" r=".74">
- <stop stop-color="#304368"/><stop offset=".58" stop-color="#1c233e"/><stop offset="1" stop-color="#080c1a"/>
+ <radialGradient id="slot" cx=".50" cy=".58" r=".66">
+ <stop stop-color="#352630"/><stop offset=".73" stop-color="#231821"/><stop offset="1" stop-color="#160f19"/>
+ </radialGradient>
+ <radialGradient id="coin" cx=".37" cy=".3" r=".74">
+ <stop stop-color="#ffffba"/><stop offset=".57" stop-color="#ffce3c"/><stop offset="1" stop-color="#ce6617"/>
  </radialGradient>
 </defs>"""
 const FRAME := """
-<rect x="1" y="2.4" width="54" height="52.8" rx="6" fill="#060610" fill-opacity=".72"/>
-<rect x="1.1" y="1" width="53.8" height="53.8" rx="5.3" fill="url(#ink)" stroke="#2b1322" stroke-width="2"/>
-<rect x="1.5" y="1.4" width="53" height="53.2" rx="4.3" fill="none" stroke="url(#gold)" stroke-width="1.45"/>
-<rect x="2.85" y="2.7" width="50.3" height="50.5" rx="3.6" fill="none" stroke="#805540" stroke-width=".58"/>
-<path d="M12 1.1H44 M12 54.2H44" stroke="#ffedaf" stroke-width=".48"/>
+<rect x=".65" y="1.6" width="54.7" height="54.1" rx="6" fill="#190c11" fill-opacity=".72"/>
+<rect x="1.25" y="1.15" width="53.5" height="53.5" rx="5.6" fill="url(#ink)" stroke="#34191a" stroke-width="2.1"/>
 """
+const BORDER := """
+<rect x="1.65" y="1.55" width="52.7" height="52.7" rx="4.65" fill="none" stroke="url(#gold)" stroke-width="1.37"/>
+<rect x="2.85" y="2.75" width="50.3" height="50.3" rx="3.6" fill="none" stroke="#6b4533" stroke-width=".58"/>
+<path d="M12 1.16H44 M12 53.94H44" stroke="#ffedaf" stroke-width=".46"/>
+"""
+# Curled brass wire on the inner edge. Mirror it in all four corners.
 const CORNER := """
-<path d="M1 17C.5 10 5 10 3.2 7.9C1.6 6.4 1.4 10.1 3.2 10.3C6.5 10.8 7.7 6.2 6 4.7C3.9 2.8 2.5 5.3 2.4 6.1
-C1.3 2.5 4 1.1 6 2C8.5 3.1 9.2 6.5 11.6 4C13.2 2.4 10.3 1.5 10.2 3.3C10 5.5 14.3 1 19 1" stroke="#311522" stroke-width="2.45" fill="none"/>
-<path d="M1 17C.5 10 5 10 3.2 7.9C1.6 6.4 1.4 10.1 3.2 10.3C6.5 10.8 7.7 6.2 6 4.7C3.9 2.8 2.5 5.3 2.4 6.1
-C1.3 2.5 4 1.1 6 2C8.5 3.1 9.2 6.5 11.6 4C13.2 2.4 10.3 1.5 10.2 3.3C10 5.5 14.3 1 19 1" stroke="url(#gold)" stroke-width="1.4" fill="none"/>
-<path d="M3 4Q5 2 7 5 M10.3 2.7Q12.4 1.2 11.7 3.6M1.3 14Q2 12 4 10.6" stroke="#fff3ba" stroke-width=".52" fill="none"/>
-<path d="M1 1L4 2.1 6 5.9 2.3 5.1Z" stroke="#512e28" stroke-width=".85" fill="url(#ivory)"/>
-<path d="M1.8 2L3.8 2.7 5 5 2.7 4.6Z" fill="url(#gem)"/>
-<path d="M5.2 6.4Q8.4 5.8 9.6 8.8Q6.3 9 5.2 6.4 M12.5 4.1Q14 2.2 18 2Q16.4 4.3 12.5 4.1" fill="url(#ivory)"/>
+<path d="M1.5 14Q1 9 2.67 7.6C5.4 5.3 7.5 7.35 6.1 8.6C4.8 9.9 1.45 7 1.67 4.35C1.95 .9 5.5 .4 7.07 2.83C8.6 5.37 5.76 6.9 5.31 5.15C4.82 2.93 8.15 .85 14.4 1.58" fill="none" stroke="#3b1b16" stroke-width="2.6"/>
+<path d="M1.5 14Q1 9 2.67 7.6C5.4 5.3 7.5 7.35 6.1 8.6C4.8 9.9 1.45 7 1.67 4.35C1.95 .9 5.5 .4 7.07 2.83C8.6 5.37 5.76 6.9 5.31 5.15C4.82 2.93 8.15 .85 14.4 1.58" fill="none" stroke="url(#gold)" stroke-width="1.45"/>
+<path d="M1.5 5Q2 .6 5.85 1.9 M3.1 7Q5.3 5.6 6.35 7.55 M6 3.5Q8 1.12 14.4 1.2" stroke="#fff9cd" fill="none" stroke-width=".6"/>
+<path d="M7.8 4.9Q9.6 2.6 14 2.2Q11.4 4.6 7.8 4.9" fill="url(#ivory)"/>
 """
 const BUTTON := """
-<rect x=".55" y=".7" width="22.9" height="22.8" rx="3.3" fill="url(#tab)" stroke="#665467" stroke-width=".95"/>
-<rect x="1.4" y="1.6" width="21.2" height="20.95" rx="2.6" fill="none" stroke="#fff5ce" stroke-opacity=".16" stroke-width=".45"/>
+<rect x=".55" y=".7" width="22.9" height="22.8" rx="2.35" fill="url(#tab)" stroke="#896548" stroke-width=".95"/>
+<rect x="1.4" y="1.6" width="21.2" height="20.95" rx="1.7" fill="none" stroke="#fff5ce" stroke-opacity=".14" stroke-width=".45"/>
 """
 const CELL := """
-<rect x=".4" y=".4" width="23.2" height="27.2" rx="3.1" fill="url(#slot)" stroke="#090e1a" stroke-width=".8"/>
-<rect x=".9" y=".9" width="22.2" height="26.2" rx="2.5" fill="none" stroke="url(#gold)" stroke-width=".85"/>
-<path d="M2 19H22V24Q22 26 20 26H4Q2 26 2 24Z" fill="#0c0b1c" fill-opacity=".87"/>
-<path d="M1.2 6V3.3Q1.5 1.3 4 1.2H9 M15 1.2H20Q22.5 1.3 22.8 3.3V6" fill="none" stroke="#ffedac" stroke-width=".6"/>
-<path d="M1 22L2 25 6 27H3Q1 27 1 25 M23 22L22 25 18 27H21Q23 27 23 25" fill="url(#gold)"/>
+<rect x=".45" y=".52" width="27.1" height="27" rx="1.4" fill="url(#slot)" stroke="#180f15" stroke-width=".9"/>
+<rect x=".85" y=".8" width="26.3" height="26.3" rx="1.2" fill="none" stroke="#ad805d" stroke-width=".74"/>
+<path d="M1.7 .94H26M1.7 27H26" fill="none" stroke="#ecc692" stroke-width=".35"/>
 """
 const CREST := """
-<path d="M2 8L10 6C15 5 16 7 20 4Q24 -2 28 4C32 7 33 5 38 6L46 8L37 10L32 10Q27 11 24 15Q21 11 16 10L11 10Z" fill="#251729" stroke="#5b3324" stroke-width=".6"/>
-<path d="M0 8C8 8 11 3 16 6Q21 9 24 2Q27 9 32 6C37 3 40 8 48 8Q39 9 36 7Q33 6 32 8Q29 10 24 13Q19 10 16 8Q15 6 12 7Q9 9 0 8" fill="url(#gold)"/>
-<path d="M6 9Q14 8 19 10L22 13Q16 10 10 10 M42 9Q34 8 29 10L26 13Q32 10 38 10" fill="url(#gold)" stroke="#744127" stroke-width=".3"/>
-<path d="M24 .5L30 8 24 15.4 18 8Z" fill="url(#ivory)" stroke="#452439" stroke-width="1"/>
-<path d="M24 2.6L28.3 8 24 13.3 19.7 8Z" fill="url(#gem)" stroke="#322635" stroke-width=".8"/>
-<path d="M24 4L24 12 20.6 8Z" fill="#95f8ef" fill-opacity=".55"/>
+<path d="M0 8Q5 8 8 6C13 3 14 9 17 7Q20 5 24 1Q28 5 31 7C34 9 35 3 40 6Q43 8 48 8Q40 11 36 8Q32 8 31 10L24 15L17 10Q16 8 12 8Q8 11 0 8" stroke="#4d2819" stroke-width="1.8" fill="url(#gold)"/>
+<path d="M24 .5Q28 3 30 8Q29 12 24 15.4Q19 12 18 8Q20 3 24 .5Z" fill="url(#ivory)" stroke="#4d241e" stroke-width="1.2"/>
+<path d="M24 2.6L28.3 8 24 13.3 19.7 8Z" fill="url(#gem)" stroke="#352316" stroke-width=".8"/>
+<path d="M24 4L24 12 20.6 8Z" fill="#d2efa2" fill-opacity=".44"/>
 <path d="M22 6L23 4.7 23.2 7Z" fill="#fff9de"/>
 """
 const HALO := """
-<circle cx="23" cy="23" r="20" fill="none" stroke="#251226" stroke-width="4.4"/>
-<circle cx="23" cy="23" r="20" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
-<circle cx="23" cy="23" r="18.2" fill="none" stroke="#fddc8d" stroke-width=".5"/>
-<circle cx="23" cy="23" r="20.7" fill="none" stroke="url(#ivory)" stroke-width=".52"/>
-<path d="M11 41Q2 38 1 29Q4 32 5 33Q4 29 3 26Q8 31 8 36Q10 38 11 41 M35 41Q44 38 45 29Q42 32 41 33Q42 29 43 26Q38 31 38 36Q36 38 35 41" fill="url(#gold)" stroke="#442036" stroke-width=".7"/>
-<path d="M2 20Q1 12 9 6L8 10Q4 18 2 20 M44 20Q45 12 37 6L38 10Q42 18 44 20" fill="url(#ivory)" stroke="#523123" stroke-width=".6"/>
-<path d="M19 3L23 .4 27 3 23 6.5Z" fill="url(#gem)" stroke="url(#gold)" stroke-width="1.3"/>
+<circle cx="23" cy="23" r="20" fill="url(#slot)" stroke="#261419" stroke-width="4.8"/>
+<circle cx="23" cy="23" r="20" fill="none" stroke="url(#gold)" stroke-width="2.45"/>
+<circle cx="23" cy="23" r="18.2" fill="none" stroke="#8e5635" stroke-width=".5"/>
+<circle cx="23" cy="23" r="20.66" fill="none" stroke="#fff8c5" stroke-width=".67"/>
+"""
+const FLOURISH := """
+<path d="M5 0Q5 3 2 5Q-1 8 3 10Q-1 13 3 16Q5 17 5 20" fill="#301b1d" stroke="#351918" stroke-width="2.6"/>
+<path d="M5 0Q5 3 2 5C-1 7 3 11 4 8Q5 6 3.2 6.9 M4 8L4.9 10L4 12 M5 20Q5 17 2 15C-1 13 3 9 4 12Q5 14 3.2 13.1" fill="none" stroke="url(#gold)" stroke-width="1.5"/>
+<path d="M1.3 6L4.4 3 M1.3 12.7L2.4 11.6" stroke="#fff9cd" stroke-width=".66"/>
+"""
+const COIN := """
+<circle cx="6" cy="6" r="5.23" stroke="#4e2b14" stroke-width="1.6" fill="url(#coin)"/>
+<circle cx="6" cy="6" r="4.61" stroke="#ffcb5c" stroke-width="1" fill="none"/>
+<circle cx="6" cy="6" r="3.67" stroke="#c57a20" stroke-width=".43" fill="none"/>
+<path d="M1.48 6A4.55 4.55 0 0 1 7.7 1.7M7.7 9.95L9.1 9" fill="none" stroke="#ffffc2" stroke-width=".86"/>
 """
 static var _images: Dictionary = {}
 var face := "frame"
@@ -96,31 +102,35 @@ static func texture(id: String) -> Texture2D:
 		return _images[id]
 	match id:
 		"frame", "border":
-			var body := FRAME if id == "frame" else FRAME.substr(FRAME.find('<rect x="1.5"'))
+			var body := FRAME + BORDER if id == "frame" else BORDER
 			for transform in ["scale(1)", "translate(56 0) scale(-1 1)", "translate(0 56) scale(1 -1)", "translate(56 56) scale(-1 -1)"]:
 				body += '<g transform="%s">%s</g>' % [transform, CORNER]
 			return _raster(id, 56, 56, body)
+		"flourish":
+			return _raster(id, 7, 20, FLOURISH)
+		"coin":
+			return _raster(id, 12, 12, COIN)
 		"crest":
 			return _raster(id, 48, 16, CREST)
 		"halo":
 			return _raster(id, 46, 46, HALO)
 		"cell":
-			return _raster(id, 24, 28, CELL)
+			return _raster(id, 28, 28, CELL)
 		"lit":
-			return _raster(id, 24, 28, CELL.replace("#slot", "#active").replace("#gold", "#gem"))
+			return _raster(id, 28, 28, CELL.replace("#slot", "#active").replace("#ad805d", "#ffe191"))
 		"button":
 			return _raster(id, 24, 24, BUTTON)
 		"selected":
-			return _raster(id, 24, 24, BUTTON.replace("#tab", "#active").replace("#665467", "url(#gold)"))
+			return _raster(id, 24, 24, BUTTON.replace("#tab", "#active").replace("#896548", "url(#gold)"))
 		"hover":
-			return _raster(id, 24, 24, BUTTON.replace("#665467", "#8defdc"))
+			return _raster(id, 24, 24, BUTTON.replace("#896548", "#ffd898"))
 	return null
 
 func _draw(canvas_item: RID, rect: Rect2) -> void:
 	var image := texture(face)
 	if image == null or minf(rect.size.x, rect.size.y) <= 0:
 		return
-	var edge := 19.0 if face in ["frame", "border"] else 5.0
+	var edge := 15.0 if face in ["frame", "border"] else 5.0
 	var corner := minf(edge, 0.5 * minf(rect.size.x, rect.size.y))
 	var span := image.get_width()
 	var src := [0.0, edge * SCALE, span - edge * SCALE, float(span)]

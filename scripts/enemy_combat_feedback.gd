@@ -5,7 +5,8 @@ class_name EnemyCombatFeedback
 var bar_y: float = -28.0
 
 const INK := Color("20152c")
-const HOT := Color("ff533c")
+const Marks := preload("res://scripts/foe_marks.gd")
+const Pixels := preload("res://scripts/combat_pixels.gd")
 const EMBER := Color("fff4b1")
 var actor: Sprite2D
 var _hint: Sprite2D
@@ -28,7 +29,7 @@ var blinded: bool = false
 var _spark_clock: float = 0.0
 var reaction_name: String = ""
 var reaction_time: float = 0.0
-## Ground arrow showing where a lunge will go (empty when length is 0).
+## Ground cinders mark the full swept reach of a lunge.
 var telegraph_direction: Vector2 = Vector2.ZERO
 var telegraph_length: float = 0.0
 var _danger_radius := 0.0
@@ -67,9 +68,6 @@ func set_warning(enabled: bool) -> void:
 	queue_redraw()
 
 func set_statuses(fire: bool, ice: bool, shock: bool = false, blind: bool = false) -> void:
-	if shock or blind:
-		_spark_clock += 0.1
-		queue_redraw()
 	if burning == fire and chilled == ice and shocked == shock and blinded == blind:
 		return
 	burning = fire
@@ -125,6 +123,9 @@ func _update_hint() -> void:
 
 func _process(delta: float) -> void:
 	_update_hint()
+	if burning or chilled or shocked or blinded or warning:
+		_spark_clock += delta
+		queue_redraw()
 	var fraction := float(health) / max_health
 	if _chip_delay > 0.0:
 		_chip_delay = maxf(0.0, _chip_delay - delta)
@@ -140,51 +141,17 @@ func _process(delta: float) -> void:
 
 func _draw_danger() -> void:
 	if telegraph_length > 0.0 and telegraph_direction != Vector2.ZERO:
-		var tip := telegraph_direction * telegraph_length
-		var side := telegraph_direction.orthogonal()
-		var tint := HOT.lerp(EMBER, smoothstep(0.6, 1.0, _windup))
-		# A translucent capsule matches the entire path of the hit circle.
-		draw_line(Vector2.ZERO, tip, Color(HOT, 0.13 + _windup * 0.13), _danger_radius * 2.0)
-		for edge: int in [-1, 1]:
-			var offset := side * _danger_radius * edge
-			draw_line(offset, tip + offset, Color(INK, 0.65), 2.0, true)
-			draw_line(offset, tip + offset, Color(HOT, 0.90), 1.15, true)
-			var centre := Vector2.ZERO if edge == -1 else tip
-			var angle := telegraph_direction.angle() if edge == 1 else telegraph_direction.angle() + PI
-			draw_arc(centre, _danger_radius, angle - PI / 2.0, angle + PI / 2.0, 18, Color(HOT, 0.90), 1.15, true)
-		var count := maxi(1, roundi(telegraph_length / 14.0))
-		for i in count:
-			var at := tip * (float(i + 1) / count)
-			var back := at - telegraph_direction * 5.0
-			var chevron := PackedVector2Array([back + side * 4.0, at, back - side * 4.0])
-			draw_polyline(chevron, Color(INK, 0.84), 3.0, true)
-			draw_polyline(chevron, tint if _windup * count >= i else HOT, 1.6, true)
+		Marks.dash(self, telegraph_direction, telegraph_length, _danger_radius, _windup)
 	if warning:
-		var radius := 13.0 if elite else 10.0
-		draw_arc(Vector2.ZERO, radius, 0, TAU, 28, INK, 3.0, true)
-		draw_arc(Vector2.ZERO, radius, 0, TAU, 28, HOT, 1.8, true)
-		if _windup > 0.0:
-			draw_arc(Vector2.ZERO, radius, -PI * 0.5, TAU * _windup - PI * 0.5, 28, EMBER, 2.0, true)
+		for side: int in [-1, 1]:
+			var at := Vector2(side * (13 if elite else 10), -1.0 - 2.0 * sin(_spark_clock * 14.0))
+			Pixels.glow(self, at, 13, Color("f95523c8"))
+			Pixels.stamp(self, "ember", at, 0.91)
 
 func _draw_health() -> void:
-	var width := 32.0 if elite else 20.0
-	var height := 4.0 if elite else 3.0
-	var box := Rect2(-width * 0.5, bar_y + 2.0, width, height)
-	draw_rect(box.grow(1.0), INK)
-	draw_rect(box, Color("612f43"))
-	var fraction := float(health) / max_health
-	var bar := box
-	bar.size.x = ceilf(width * _previous_hp)
-	draw_rect(bar, Color("ffe198"))
-	bar.size.x = ceilf(width * fraction)
-	draw_rect(bar, Color("fc9839") if elite else Color("ed4149"))
-	bar.size.y = 1.0
-	draw_rect(bar, Color("ffda81") if elite else Color("ff9580"))
-	if elite:
-		for side: int in [-1, 1]:
-			var at := Vector2(side * (width * 0.5 + 2), box.get_center().y)
-			draw_circle(at, 2.8, INK)
-			draw_circle(at, 1.75, Color("ffcb62"))
+	var base := Color("e3751e") if elite else Color("c72936")
+	var top := Color("ffe189") if elite else Color("ff8c77")
+	Pixels.bar(self, Vector2(0, roundf(bar_y) + 3), 24.0 if elite else 18.0, float(health) / max_health, base, top, _previous_hp)
 
 func _caption(text: String, y: float, color: Color) -> void:
 	var font := UiFont.font()
@@ -203,18 +170,24 @@ func _draw() -> void:
 	if not on_ribbon and (elite or health < max_health):
 		_draw_health()
 	if burning:
-		draw_circle(Vector2(-7, -11), 3.5, Color(1.0, 0.38, 0.1, 0.85))
-		draw_circle(Vector2(4, -14), 2.5, Color(1.0, 0.8, 0.24, 0.86))
+		var frame := int(_spark_clock * 13.0) % 2
+		Pixels.glow(self, Vector2(-7, -7), 16, Color("ff711ca8"))
+		Pixels.stamp(self, "fire" if frame else "flicker", Vector2(-7, -8), 0.79)
+		Pixels.stamp(self, "fire" if not frame else "flicker", Vector2(6, -6), 0.54)
 	if chilled:
-		draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 20, Color(0.42, 0.85, 1.0, 0.9), 2.0)
+		for i in range(-1, 2):
+			Pixels.stamp(self, "echo", Vector2(i * 6, 1 - abs(i) * 2), 0.83, 0.93, i < 0)
+		Pixels.stamp(self, "sky", Vector2(-4, -2), 0.78, 0.55 + 0.44 * sin(_spark_clock * 7.0))
 	if shocked:
-		# Little sparks crawling over the body.
-		for i in 3:
-			var a := _spark_clock * 2.0 + i * 2.1
-			var p := Vector2(cos(a) * 8.0, -8.0 + sin(a * 1.3) * 6.0)
-			draw_polyline(PackedVector2Array([p, p + Vector2(2, -3), p + Vector2(0, -4), p + Vector2(3, -7)]), Color(0.95, 0.85, 1.0, 0.95), 1.0)
+		for i in 2:
+			var a := _spark_clock * 7.0 + PI * i
+			var at := Vector2(cos(a) * 8.0, -8.0 + sin(a) * 6.0)
+			Pixels.glow(self, at, 12, Color("c598ffdc"))
+			Pixels.stamp(self, "spark", at, 0.83, 0.95, i == 1)
 	if blinded:
-		draw_arc(Vector2(0, row - 5), 4.0, _spark_clock * 3.0, _spark_clock * 3.0 + PI * 1.5, 8, Color(0.9, 0.9, 0.95, 0.9), 1.2)
+		for i in 3:
+			var angle := _spark_clock * 4.0 + i * TAU / 3.0
+			Pixels.stamp(self, "star", Vector2(cos(angle) * 6.0, row - 5 + sin(angle) * 2), 0.68)
 		row -= 11.0
 	if reaction_time > 0.0:
 		var rise := (0.8 - reaction_time) * 12.0

@@ -70,7 +70,7 @@ static func make(player: PlayerCharacter, item_id: String, hint: String = "") ->
 	var definition := player.get_item_definition(item_id)
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("09152bf9")
+	style.bg_color = Color("261820fa")
 	var rarity := str(definition.get("rarity", ""))
 	var accent: Color = InventoryItemButton.RARITY_COLORS.get(rarity, Color(0.6, 0.5, 0.4))
 	if player.is_quest_item(item_id):

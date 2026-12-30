@@ -27,7 +27,7 @@ static func has_shores(region_id: String) -> bool:
 
 func _sprite(file: String, at: Vector2, z: int = 0) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = load(DIR + file)
+	sprite.texture = load(file if file.begins_with("res://") else DIR + file)
 	sprite.centered = false
 	sprite.scale = Vector2.ONE * 0.5
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -127,6 +127,8 @@ func add_shores(size: Vector2, gates: Array, region_id: String) -> void:
 			var reach := 31.0 + 13.0 * sin(y * 0.026 + bend) + rng.randf_range(-6, 12)
 			if region_id != "greenreach":
 				reach *= 0.70
+			if side < 0 and region_id == "greenreach" and y > 640 and y < 907:
+				y = 907
 			var rock := _sprite("cliff_corner.png", Vector2(edge_x, y))
 			rock.material = shore
 			rock.flip_h = side < 0
@@ -137,12 +139,14 @@ func add_shores(size: Vector2, gates: Array, region_id: String) -> void:
 				spur.material = shore
 				spur.scale = Vector2.ONE * rng.randf_range(0.19, 0.29)
 				spur.position.x += side * (reach - 6.0) - spur.texture.get_width() * spur.scale.x * 0.5
-			if rng.randf() < 0.70:
+			if rng.randf() < 0.70 and not (region_id == "greenreach" and side < 0 and 430 < y and y < 730):
 				var ivy := _sprite("ivy_a.png" if rng.randf() > 0.5 else "ivy_b.png", Vector2(edge_x + side * reach - 18.0, y + 45.0), -2)
 				ivy.scale = Vector2(0.45, rng.randf_range(0.63, 1.18))
 				ivy.material = _wind
 				ivy.flip_h = side > 0
 			y += rng.randf_range(44, 76)
+	if region_id == "greenreach":
+		_western_springs()
 	# A single continuous rope bridge replaces the one painted in each
 	# obsolete side strip. Line the centre boards up with the gate's trail.
 	for gate in gates:
@@ -151,9 +155,10 @@ func add_shores(size: Vector2, gates: Array, region_id: String) -> void:
 		if not west and float(point[0]) < size.x - 120.0:
 			continue
 		var factor := 1.0 if region_id == "greenreach" else 0.74
-		var bridge := _sprite("wide_rope_bridge.png", Vector2(-328 * factor if west else size.x - 12 * factor, float(point[1]) - 70 * factor), 3)
+		var start := -318.0 * factor if west else size.x - 12.0 * factor
+		var bridge := _sprite("res://assets/world_hd/meadow/suspension.png", Vector2(start, float(point[1]) - 83 * factor), 3)
 		bridge.name = "WestBridge" if west else "EastBridge"
-		bridge.scale = Vector2(0.96, 0.74) * factor
+		bridge.scale = Vector2(330, 150) / bridge.texture.get_size() * factor
 		bridge.flip_h = not west
 		var lamp := Sprite2D.new()
 		lamp.texture = load("res://assets/world_hd/props/lodge_lantern.png")
@@ -162,7 +167,7 @@ func add_shores(size: Vector2, gates: Array, region_id: String) -> void:
 		lamp.scale = Vector2.ONE * 0.73 * factor
 		lamp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		lamp.flip_h = not west
-		lamp.position = Vector2(-4 if west else size.x + 4, float(point[1]) - 48 * factor)
+		lamp.position = Vector2(-19 if west else size.x + 19, float(point[1]) - 43 * factor)
 		lamp.z_index = 4
 		bridge_lamps.append(lamp)
 		add_child(lamp)
@@ -174,3 +179,52 @@ func _outlet_clear(x: float, width: float, map_width: float, gaps: Array) -> boo
 		if absf(float(gap) - x) < maxf(90.0, width * 0.5 + 32.0):
 			return false
 	return true
+
+## Min and max corners of each band. Used by terrain, physics and pathfinding.
+const COVE := [
+	Vector4(0, 715, 33, 929), Vector4(33, 730, 65, 925),
+	Vector4(65, 742, 108, 922), Vector4(108, 753, 154, 915),
+	Vector4(154, 752, 201, 904), Vector4(201, 765, 223, 893),
+]
+
+func _western_springs() -> void:
+	var bank := Node2D.new()
+	bank.name = "TwinSprings"
+	bank.z_index = 2
+	add_child(bank)
+	for y in [487, 541, 641]:
+		var shoulder := _sprite("cliff_corner.png", Vector2(-33, y))
+		shoulder.flip_h = true
+		shoulder.scale = Vector2(0.39, 0.47)
+	for i in COVE.size():
+		var r: Vector4 = COVE[i]
+		var at := Vector2(r.x - 12, r.y - 17)
+		var shelf := _sprite("cliff_high.png", at, 1)
+		shelf.region_enabled = true
+		shelf.region_rect = Rect2(i * 42, 0, (r.z - r.x + 22) * 2, 181)
+		shelf.flip_h = i % 2 == 1
+		shelf.scale.y = 0.54 + 0.09 * sin(i * 2.4)
+		var ivy := _sprite("ivy_a.png" if i % 2 == 0 else "ivy_b.png", at + Vector2(1, 10), 2)
+		ivy.scale = Vector2(0.38, 0.57)
+		ivy.material = _wind
+		var other := _sprite("grassy_ledge.png", Vector2(r.x - 8, r.w - 8))
+		other.scale = Vector2((r.z - r.x + 16) / other.texture.get_width(), 0.34)
+	# Broken columns interrupt the straight seams where two shelves overlap.
+	for spot in [Vector2(-30, 696), Vector2(-11, 718), Vector2(21, 724),
+			Vector2(51, 735), Vector2(96, 741), Vector2(144, 746), Vector2(188, 752)]:
+		var pillar := _sprite("cliff_pillar.png", spot, 2)
+		pillar.scale = Vector2(0.16, 0.20 + 0.035 * sin(spot.x))
+		pillar.flip_h = spot.x > 0
+	for y in [762, 814, 869]:
+		var rock := _sprite("cliff_corner.png", Vector2(196, y))
+		rock.scale = Vector2(0.42, 0.49)
+		rock.flip_h = true
+	for start in [Vector2(88, 751), Vector2(187, 763)]:
+		var spring := IslandWaterfall.new()
+		spring.position = start
+		spring.setup(13.0, 102.0, start.x * 0.01)
+		bank.add_child(spring)
+	for x in [-35, 40, 133]:
+		var cloud := _sprite("res://assets/world_hd/sky/cloud_bank.png", Vector2(x, 785 + 10 * sin(x)), 3)
+		cloud.scale = Vector2(147, 106) / cloud.texture.get_size()
+		cloud.modulate = Color(1.13, 1.08, 1.16, 0.84)

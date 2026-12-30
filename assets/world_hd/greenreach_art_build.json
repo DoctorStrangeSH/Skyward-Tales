@@ -10,7 +10,7 @@
   "outputs": {
     "assets/world_hd/greenreach_ground.webp": "4ef2c70d210f319ca264a0e7559c005423205c211636d1404a0799227a29ebbd",
     "assets/world_hd/greenreach_apron_bottom.webp": "81ca06272a73d4764007495f132d41590bd94b9b7e0992cf592db729c3f9ea31",
-    "assets/world/greenreach_mini.png": "560cc8a5df281777380964a5ab4ff6d828c57ccddd93831cdc5b27db96f81d33",
+    "assets/world/greenreach_mini.png": "00de7ff76d1281bbb546da93241ede2505803958272d720b3e6037786568c7c1",
     "assets/world_hd/day_tree_0.png": "b1193bce2d11ace2108658e413f4462ffb93e3babc6aa4f686898c25ae970290",
     "assets/world_hd/day_tree_1.png": "4d068e2cd54e3fbec4de3525d876f857001d281d5887f8eeb1021736f9e52865",
     "assets/world_hd/day_tree_2.png": "a121de682470d5a9c55f0b315bb090d4b105d5b068ef810550ad14fad353dc29",
@@ -22,5 +22,6 @@
     "assets/world_hd/props/tree_birch_sprout.png": "0f57fc75079b6dd0e0c8be28f1bb6e20d57859009389f3d1d5160655d94f6206",
     "assets/world_hd/props/tree_birch_growth.png": "40a65655f0b3f3ee4f7b48f16061c5a6121f9a22f1cb4fc0642f3716751981ee",
     "assets/world_hd/props/vein_growth.png": "ce06b56fcd355c2deacd397db526fbe6bd4163617da606164f1d97b0c60e143e"
-  }
+  },
+  "minimap_generator": "tools/capture_meadow_map.gd"
 }

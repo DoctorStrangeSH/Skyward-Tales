@@ -11,9 +11,13 @@
 ```sh
 python3 tools/art/island01_polish.py
 godot --headless --import
+godot --script res://tools/capture_meadow_map.gd
+godot --headless --import
 godot --headless --script res://tests/village_layout.gd
 godot --headless --script res://tests/npc_rounds.gd
 ```
+
+Для пересъёмки карты нужен графический режим. Если менялись только декорации, начните с импорта в Godot. У границы бухты в `CliffRim.COVE` шесть участков. Каждый задаётся левым верхним и правым нижним углами. По тем же координатам строятся препятствия и вырез в земле. Участки должны примыкать друг к другу. Проверьте ширину тропы к югу от повозки и доступ к обоим берегам.
 
 ## Изменить водопад мышью в Godot
 

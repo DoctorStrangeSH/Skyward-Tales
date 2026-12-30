@@ -6,12 +6,12 @@ const Atlas := preload("res://scripts/ui_atlas.gd")
 const Gilded := preload("res://scripts/gilded_ui.gd")
 const DISPLAY_FONT := preload("res://assets/fonts/AlegreyaSC-Medium.ttf")
 const TEXT := Color("fff5df")
-const TITLE := Color("ffe0a6")
-const MUTED := Color("cfc6d7")
-const GOLD := Color("efc077")
-const TEAL := Color("78eee2")
-const SLOT_BG := Color("100f24f5")
-const SLOT_EDGE := Color("574962")
+const TITLE := Color("ffe8ae")
+const MUTED := Color("dfc8b3")
+const GOLD := Color("efbe77")
+const TEAL := Color("afe7be")
+const SLOT_BG := Color("1f131df5")
+const SLOT_EDGE := Color("77533e")
 
 static var _cache: Dictionary = {}
 
@@ -87,7 +87,7 @@ static func heading(text: String, size: int = 16) -> Label:
 	var result := label(text, size, TITLE)
 	result.add_theme_font_override("font", DISPLAY_FONT)
 	result.add_theme_font_size_override("font_size", size)
-	result.add_theme_color_override("font_shadow_color", Color("080b19"))
+	result.add_theme_color_override("font_shadow_color", Color("1b0c13"))
 	result.add_theme_constant_override("shadow_offset_x", 0)
 	result.add_theme_constant_override("shadow_offset_y", 1)
 	return result

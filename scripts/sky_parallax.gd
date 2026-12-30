@@ -100,8 +100,13 @@ func _sky_gradient(night: bool) -> void:
 	texture.gradient.set_color(1, Color("424d99") if night else Color("9ad4f7"))
 	texture.gradient.add_point(0.45, Color("213782") if night else Color("51a9e3"))
 	sky.texture = texture
+	if not night:
+		sky.texture = preload("res://assets/world_hd/sky/high_clouds.png")
+		var sea := ShaderMaterial.new()
+		sea.shader = preload("res://assets/shaders/cloud_sea.gdshader")
+		sky.material = sea
 	sky.position = _size * 0.5
-	sky.scale = (_size + Vector2(960, 640)) / texture.get_size()
+	sky.scale = (_size + Vector2(960, 640)) / sky.texture.get_size()
 	sky.z_index = -1
 	add_child(sky)
 	if night:
@@ -127,10 +132,11 @@ func _island_sky(rng: RandomNumberGenerator) -> void:
 	# The western gate looks out onto the high keep and a lower windmill.
 	# More distant islands move less against the camera and fade into haze.
 	var haze := Color(1.05, 1.06, 1.09, 0.96)
-	_add("castle_island", Vector2(-194, 495), 0.27, 0.15, 0, Color(1.09, 1.05, 1.0), 2)
+	_add("castle_island", Vector2(-142, 480), 0.295, 0.15, 0, Color(0.81, 0.92, 1.2, 0.74), 2)
 	_add("linked_islets", Vector2(-180, 130), 0.48, 0.13, 0, Color.WHITE, 2)
 	_add("floating_islet", Vector2(-340, 257), 0.17, 0.23, 0, haze, 1)
-	_add("windmill_island", Vector2(-205, 763), 0.29, 0.16, 0, Color(1.06, 1.04, 1.0), 2)
+	_add("linked_islets", Vector2(-174, 747), 0.47, 0.16, 0, Color(0.82, 0.91, 1.21, 0.64), 2)
+	_add("windmill_island", Vector2(-147, 797), 0.19, 0.12, 0, Color(0.78, 0.91, 1.22, 0.64), 2)
 	_add("linked_islets", Vector2(-291, 979), 0.35, 0.22, 0, haze, 1)
 	_add("waterfall_island", Vector2(-235, 1132), 0.39, 0.14, 0, Color.WHITE, 2)
 	_add("floating_islet", Vector2(_size.x + 185, 113), 0.32, 0.24, 0, haze, 1)
@@ -147,9 +153,9 @@ func _island_sky(rng: RandomNumberGenerator) -> void:
 		for i in 8:
 			var y := (i - 0.47) * 204.0
 			var far := Vector2(edge_x + side * rng.randf_range(185, 390), y)
-			_add("foreground_cloud_bank", far, rng.randf_range(0.42, 0.59), 0.22, 0, Color(1, 1, 1, 0.87))
+			_add("foreground_cloud_bank", far, rng.randf_range(0.42, 0.59), 0.22, 0, Color(1, 1, 1, 0.26))
 			var near := Vector2(edge_x + side * rng.randf_range(70, 288), y + 88)
-			_add(CLOUDS[i % 3], near, rng.randf_range(0.34, 0.58), 0.06, 0, Color(1, 1, 1, 0.81), 0)
+			_add(CLOUDS[i % 3], near, rng.randf_range(0.34, 0.58), 0.06, 0, Color(1, 1, 1, 0.32), 0)
 	for i in 9:
 		var x := i * 277.0 - 120.0
 		_add("cloud_bank", Vector2(x, -43), rng.randf_range(0.59, 0.89), 0.10, 0, Color.WHITE, 0)

@@ -1,8 +1,7 @@
 extends SceneTree
 
-## Stage 21, step 12: the look — the camera stands back (art is shown almost
-## pixel for pixel), rooms and dungeons stay closer, small lands are centred;
-## painted cliffs on the southern rim; cast shadows.
+## Outdoor and dungeon art share a scale, interiors use a closer view.
+## Check centred small lands, the painted southern rim and cast shadows.
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -20,7 +19,7 @@ func _run() -> void:
 	GameSettings.set_bool("close_camera", false)
 	game.apply_camera()
 	var camera := game.hero_camera()
-	if not is_equal_approx(camera.zoom.x, 0.9):
+	if not is_equal_approx(camera.zoom.x, 1.0):
 		return _fail("the camera stands back outdoors: %s" % camera.zoom)
 	var size: Vector2 = game.world.map_size()
 	if camera.limit_left != -285 or camera.limit_top != -156 or camera.limit_right != int(size.x) + 256:

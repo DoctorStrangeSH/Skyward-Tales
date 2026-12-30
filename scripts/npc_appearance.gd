@@ -15,10 +15,44 @@ var _turn := 0.0
 static var _figures: Dictionary = {}
 const OUTFIT := preload("res://assets/shaders/villager.gdshader")
 const PARTY := {
-	"cartographer": {"sprite": "red_cloak", "height": 33},
-	"hunter": {"sprite": "blacksmith", "coat": "pine", "height": 36},
-	"captain_raina": {"sprite": "guard", "height": 36},
+	"cartographer": {"sprite": "red_cloak", "height": 32},
+	"hunter": {"sprite": "blacksmith", "coat": "pine", "height": 33},
+	"captain_raina": {"sprite": "guard", "height": 33},
 }
+## Greenreach and Haven are dressed by their daily routines. Residents
+## stationed on the other islands have their own colours and work tools.
+const RESIDENTS := {
+	"herald": {"sprite": "mage", "coat": "azure", "hair": "a05229", "item": "lost_letter"},
+	"grove_warden": {"sprite": "guard", "coat": "pine", "hair": "945737", "item": "keeper_staff"},
+	"root_keeper": {"sprite": "herbalist", "coat": "sage", "item": "healroot"},
+	"grove_herbalist": {"sprite": "merchant", "coat": "pine", "item": "earth_star"},
+	"miner": {"sprite": "blacksmith", "coat": "slate", "item": "copper_pickaxe"},
+	"caves_miner_senya": {"sprite": "merchant", "coat": "rust", "item": "amethyst", "height": 30},
+	"archivist": {"sprite": "mage", "coat": "iris", "item": "ancient_tome"},
+	"order_novice": {"sprite": "red_cloak", "coat": "ivory", "height": 30},
+	"archive_scribe": {"sprite": "merchant", "coat": "azure", "item": "song_scroll"},
+	"spires_keeper": {"sprite": "blacksmith", "coat": "azure", "item": "guard_spear"},
+	"rift_runaway": {"sprite": "mage", "coat": "slate", "hair": "473751", "height": 30},
+	"herbalist": {"sprite": "herbalist", "coat": "iris", "item": "marsh_lantern", "height": 30},
+	"vedana_walking": {"sprite": "herbalist", "coat": "iris", "height": 30},
+	"keeper": {"sprite": "mage", "coat": "tide", "hair": "96b7bf", "item": "keeper_sigil"},
+	"smith_master": {"sprite": "guard", "coat": "rust", "hair": "b64324", "item": "mountain_maul"},
+	"pass_miner": {"sprite": "red_cloak", "coat": "slate", "item": "copper_pickaxe"},
+	"ash_hermit": {"sprite": "mage", "coat": "rust", "hair": "b5a383", "item": "ember_coal"},
+	"mirage_keeper": {"sprite": "red_cloak", "coat": "iris", "item": "memory_crystal"},
+	"port_quartermaster": {"sprite": "blacksmith", "coat": "tide", "item": "planks"},
+	"port_captain_vorn": {"sprite": "merchant", "coat": "slate", "item": "treasure_map"},
+	"port_lookout": {"sprite": "guard", "coat": "tide", "hair": "65404a", "item": "crystal_lens"},
+	"forester": {"sprite": "merchant", "coat": "sage", "item": "copper_axe"},
+	"keeper_olva": {"sprite": "red_cloak", "coat": "tide", "item": "ancient_tome"},
+	"keeper_saim": {"sprite": "mage", "coat": "ivory", "hair": "6e3540", "item": "flame_heart"},
+}
+const DYES := {
+	"pine": Color("206b4a"), "sage": Color("72944b"), "rust": Color("ab4730"),
+	"azure": Color("316099"), "slate": Color("43435e"), "tide": Color("2c8292"),
+	"iris": Color("694896"), "ivory": Color("e4cfaf"),
+}
+const CUTS := ["blacksmith", "guard", "merchant", "herbalist", "mage", "red_cloak"]
 const BOW := preload("res://assets/world_hd/travellers/longbow.png")
 const VIAL := preload("res://assets/icons/mana_potion.png")
 var _travelling := false
@@ -49,8 +83,11 @@ func setup(actor: WorldNpc, job: Dictionary, watch: bool) -> void:
 		return
 	_item = Sprite2D.new()
 	_item.texture = WorldArt.texture("icons/%s.png" % item)
-	_item.scale = Vector2.ONE * (12.0 / _item.texture.get_width())
-	_item.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var extent := 12.0 if _on_watch or item in ["smith_hammer", "hunting_bow"] else 8.5
+	_item.scale = Vector2.ONE * (extent / _item.texture.get_width())
+	_item.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if RESIDENTS.has(npc.npc_id):
+		_working_time = fmod(_breath, 4.6)
 	add_child(_item)
 	if _on_watch:
 		_lamp = PointLight2D.new()
@@ -73,25 +110,31 @@ func _dress(job: Dictionary) -> void:
 		var source := WorldArt.texture("world_hd/greenreach/npc/%s.png" % key)
 		if source == null:
 			return
-		# The full illustration is displayed at 25–36 px. Generate the
-		# mip chain once per design even in projects with default imports.
+		# One shared version at the same detail level as the traveller.
+		# This preserves the small gold borders and eyes at the main zoom.
 		var pixels := source.get_image()
 		if pixels.is_compressed():
 			pixels.decompress()
-		pixels.generate_mipmaps()
+		pixels.resize(roundi(72.0 * pixels.get_width() / pixels.get_height()), 72, Image.INTERPOLATE_LANCZOS)
+		pixels.fix_alpha_edges()
 		_figures[key] = ImageTexture.create_from_image(pixels)
 	var figure: Texture2D = _figures[key]
 	var base := npc.visual
 	var cell := base.texture.get_size() / Vector2(base.hframes, base.vframes)
-	var height := float(job.get("height", 34))
+	var height := float(job.get("height", 32))
 	_outfit = ShaderMaterial.new()
 	_outfit.shader = OUTFIT
 	_outfit.set_shader_parameter("figure", figure)
 	_outfit.set_shader_parameter("cell", cell)
 	_outfit.set_shader_parameter("foot", Vector2(0.5, 0.5) - base.offset / cell)
 	_outfit.set_shader_parameter("size", figure.get_size() * height / figure.get_height())
-	var coat := ["", "pine", "rust"].find(job.get("coat", ""))
-	_outfit.set_shader_parameter("coat", 3 if key == "blacksmith" and coat == 1 else coat)
+	_outfit.set_shader_parameter("red_hood", key == "red_cloak")
+	var dye := str(job.get("coat", ""))
+	if DYES.has(dye):
+		_outfit.set_shader_parameter("cut", CUTS.find(key))
+		_outfit.set_shader_parameter("dye", DYES[dye])
+		if job.has("hair"):
+			_outfit.set_shader_parameter("hair", Color(job["hair"]))
 	base.scale = Vector2.ONE
 	base.material = _outfit
 	_breath = float(posmod(hash(npc.npc_id), 100)) * 0.06

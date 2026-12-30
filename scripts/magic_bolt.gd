@@ -1,8 +1,10 @@
 extends Area2D
 class_name MagicBolt
 
-const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd")
-const FIREBALL_SHEET := "res://assets/sprites/magic/fireball_8dir.png"
+const Pixels := preload("res://scripts/combat_pixels.gd")
+const FIRE := preload("res://assets/world_hd/vfx/fireball.png")
+const ICE := preload("res://assets/world_hd/vfx/ice_projectile.png")
+const LIGHTNING := preload("res://assets/world_hd/vfx/lightning.png")
 
 @export var speed: float = 255.0
 var direction: Vector2 = Vector2.RIGHT
@@ -16,7 +18,7 @@ var burn_duration: float = 0.0
 var chain_targets: int = 0
 var chain_radius: float = 0.0
 var chain_damage_factor: float = 0.65
-var visual: DirectionalSprite
+var visual: Sprite2D
 var _travel := 0.0
 ## Skill-tree ultimates: fire explosion radius, extra frost pierces.
 var explode_radius: float = 0.0
@@ -29,37 +31,39 @@ var shooter: Node2D = null
 func _ready() -> void:
 	z_index = 20
 	body_entered.connect(_on_body_entered)
-	visual = DIRECTIONAL_SPRITE_SCRIPT.new() as DirectionalSprite
+	visual = Sprite2D.new()
 	visual.name = "DirectionalVisual"
-	visual.configure(_sheet_for(spell_id), 4, 8, 1.0, 16.0)
-	visual.set_direction_vector(direction)
-	visual.set_moving(true)
-	# Drawn at hand height; the hitbox stays at ground level where enemies are.
-	visual.offset = Vector2(0, -8)
+	visual.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(visual)
+	_refresh_bolt()
 
 func setup(flight_direction: Vector2, spell_damage: int) -> void:
 	direction = flight_direction.normalized()
 	damage = spell_damage
 	if visual != null:
-		visual.set_direction_vector(direction)
+		_refresh_bolt()
 
 func configure_effect(new_spell_id: String, new_slow_multiplier: float, new_slow_duration: float) -> void:
 	spell_id = new_spell_id
 	slow_multiplier = clampf(new_slow_multiplier, 0.1, 1.0)
 	slow_duration = maxf(new_slow_duration, 0.0)
 	if visual != null:
-		visual.configure(_sheet_for(spell_id), 4, 8, 1.0, 16.0)
-		visual.set_direction_vector(direction)
-		visual.set_moving(true)
+		_refresh_bolt()
 
-static func _sheet_for(id: String) -> String:
-	match id:
+func _refresh_bolt() -> void:
+	# Hand height and the painted head are independent of the ground hitbox.
+	visual.position = Vector2.UP * 11.0 - direction * 5.0
+	visual.rotation = direction.angle()
+	match spell_id:
 		"frostbolt":
-			return "res://assets/sprites/magic/frostbolt_8dir.png"
+			visual.texture = Pixels.effect(ICE)
 		"chain_lightning":
-			return "res://assets/sprites/magic/chain_lightning_8dir.png"
-	return FIREBALL_SHEET
+			visual.texture = Pixels.effect(LIGHTNING)
+			visual.rotation -= PI * 0.5
+		_:
+			visual.texture = Pixels.effect(FIRE)
+	var length := maxf(visual.texture.get_width(), visual.texture.get_height())
+	visual.scale = Vector2.ONE * (24.0 / length)
 
 func configure_burning(damage_per_tick: int, duration: float) -> void:
 	burn_damage = maxi(0, damage_per_tick)
@@ -74,23 +78,13 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func _draw() -> void:
-	# The existing painted sheet stays in front of this short elemental wake.
 	var colors: Array = Vfx.SPELL_COLORS.get(spell_id, Vfx.SPELL_COLORS["fireball"])
-	var origin := Vector2.UP * 8.0
-	var normal := direction.orthogonal()
-	var extent := minf(30.0, _travel)
-	if extent < 1.0 or direction.is_zero_approx():
-		return
-	draw_circle(origin, 10.0, Color(colors[1], 0.23))
-	draw_circle(origin, 7.0, Color(colors[0], 0.28))
-	for side: int in [-1, 1]:
-		var points := PackedVector2Array()
-		for i in 8:
-			var t := float(i) / 7.0
-			var offset := cos((_travel - extent * t) / 4.0) * t * 3.0
-			points.append(origin - direction * t * extent + normal * side * (2.5 + offset))
-		draw_polyline(points, Color(colors[1], 0.4), 2.6, true)
-		draw_polyline(points, Color(colors[0], 0.75), 0.8, true)
+	var chip := "ember"
+	if spell_id == "chain_lightning":
+		chip = "spark"
+	elif spell_id == "frostbolt":
+		chip = "echo"
+	Pixels.wake(self, Vector2.UP * 11.0, direction, _travel, colors[1], chip)
 
 func _on_body_entered(body: Node2D) -> void:
 	if body in _already_hit:
@@ -179,28 +173,5 @@ func _apply_chain_lightning(first_target: Node2D) -> void:
 		origin = destination
 
 func _spawn_lightning_flash(from_point: Vector2, to_point: Vector2) -> void:
-	var direction_to_foe := from_point.direction_to(to_point)
-	var span := from_point.distance_to(to_point)
-	if span < 1.0:
-		return
-	var flash := Line2D.new()
-	flash.width = 4.5
-	flash.z_index = 21
-	flash.default_color = Color("a58aff8c")
-	flash.antialiased = true
-	var segments := maxi(2, ceili(span / 7.0))
-	for i in segments + 1:
-		var t := float(i) / segments
-		var offset := sin(i * 2.48) * 5.0 * sin(t * PI)
-		flash.add_point(from_point.lerp(to_point, t) + direction_to_foe.orthogonal() * offset + Vector2.UP * 9.0)
-	var core := Line2D.new()
-	core.width = 1.6
-	core.points = flash.points
-	core.default_color = Color("e2faff")
-	core.antialiased = true
-	flash.add_child(core)
-	flash.top_level = true
-	get_parent().add_child(flash)
-	var tween := flash.create_tween()
-	tween.tween_property(flash, "modulate:a", 0.0, 0.2)
-	tween.tween_callback(flash.queue_free)
+	var height := Vector2.UP * 10
+	Pixels.flash(get_parent(), from_point + height, to_point + height)

@@ -11,11 +11,10 @@ signal menu_requested(keycode: int)
 signal skills_requested
 
 const HOTKEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_SPACE, KEY_Q, KEY_R]
-const SHORTCUTS := {
-	"hero": "equipment", "journal": "quests", "map": "map",
-	"talents": "experience", "craft": "anvil", "bestiary": "bestiary",
-}
+const SHORTCUTS := ["hero", "journal", "map", "talents", "craft", "bestiary"]
 
+var _padding := StyleBoxEmpty.new()
+var _column := VBoxContainer.new()
 var mouse_slots: Array = []
 ## The seven slots main fills: skills 1–4, dodge, Q, R.
 var slots: Array = []
@@ -27,24 +26,18 @@ var shortcut_buttons: Dictionary = {}
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var padding := StyleBoxEmpty.new()
-	padding.set_content_margin_all(4)
-	padding.content_margin_top = 5
-	padding.content_margin_left = 9
-	padding.content_margin_right = 9
-	add_theme_stylebox_override("panel", padding)
+	_padding.set_content_margin_all(10)
+	add_theme_stylebox_override("panel", _padding)
+	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_column)
 	var content := HBoxContainer.new()
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation", 3)
-	add_child(content)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 0)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(column)
+	content.add_theme_constant_override("separation", 9)
+	_column.add_child(content)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(row)
+	content.add_child(row)
 	for index in 2:
 		var slot := HotbarSlot.new()
 		row.add_child(slot)
@@ -70,16 +63,10 @@ func _ready() -> void:
 					menu_requested.emit(hotkey))
 		row.add_child(slot)
 		slots.append(slot)
-	_divider(row)
-	var menu := _button("inventory", HotbarSlot.SIZE, "Меню игры — Tab", KEY_TAB)
-	menu.tooltip_text += "\nПоследняя открытая вкладка"
-	row.add_child(menu)
-	menu_buttons["hero"] = menu
-	_divider(content)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 1)
-	grid.add_theme_constant_override("v_separation", 1)
+	grid.add_theme_constant_override("h_separation", 2)
+	grid.add_theme_constant_override("v_separation", 0)
 	grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	content.add_child(grid)
 	for id in SHORTCUTS:
@@ -87,35 +74,42 @@ func _ready() -> void:
 			if tab[0] != id:
 				continue
 			var key := str(tab[2])
-			var button := _button(SHORTCUTS[id], Vector2(17, 17), "%s — %s" % [tab[1], key], key.unicode_at(0))
+			var button := _button(id, "%s — %s" % [tab[1], key], key.unicode_at(0))
 			grid.add_child(button)
 			shortcut_buttons[id] = button
 	var xp_row := HBoxContainer.new()
-	xp_row.add_theme_constant_override("separation", 4)
+	xp_row.add_theme_constant_override("separation", 15)
 	xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(xp_row)
+	_column.add_child(xp_row)
+	# The entire experience gauge recalls the last open tab, like Tab.
+	var menu := _button("", "Меню игры  [Tab]  ·  Последняя открытая вкладка", KEY_TAB)
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	xp_row.add_child(menu)
+	menu_buttons["hero"] = menu
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
-	xp_bar.custom_minimum_size = Vector2(0, 4)
-	xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	xp_bar.max_value = 1.0
 	xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("211327")
-	back.border_width_bottom = 1
-	back.border_color = Color("795449")
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("2bb6bd")
-	fill.border_color = Color("ccfff0")
+	var back := UiStyle.inset(Color("1d131a"), Color("926e50"), 0)
+	var fill := UiStyle.inset(Color("d28c36"), Color("ffe596"), 0)
+	fill.set_border_width_all(0)
 	fill.border_width_top = 1
 	xp_bar.add_theme_stylebox_override("background", back)
 	xp_bar.add_theme_stylebox_override("fill", fill)
-	xp_bar.draw.connect(func() -> void:
-		for i in range(1, 10):
-			xp_bar.draw_rect(Rect2(round(xp_bar.size.x * i / 10.0), 0, 1, 4), Color("0d1a3294")))
-	xp_row.add_child(xp_bar)
-	xp_label = Trim.label("", 9, Trim.TEAL)
+	menu.add_child(xp_bar)
+	xp_bar.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	xp_bar.offset_top = -3
+	xp_bar.offset_bottom = 3
+	xp_bar.offset_left = 8
+	xp_bar.offset_right = 0
+	menu.mouse_entered.connect(func() -> void: back.border_color = UiStyle.TITLE)
+	menu.mouse_exited.connect(func() -> void: back.border_color = Color("926e50"))
+	xp_label = UiStyle.label("", 9, UiStyle.TITLE)
+	xp_label.add_theme_font_override("font", ThemeDB.fallback_font)
+	xp_label.add_theme_constant_override("outline_size", 2)
+	xp_label.add_theme_color_override("font_outline_color", Trim.INK)
+	xp_label.custom_minimum_size.x = 53
+	xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	xp_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	xp_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	xp_label.tooltip_text = "Таланты и черты героя  [T]"
@@ -125,62 +119,59 @@ func _ready() -> void:
 			menu_requested.emit(KEY_T))
 	xp_row.add_child(xp_label)
 
-func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Button:
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+func _fit() -> void:
+	var tall := get_viewport_rect().size.y >= 420
+	_padding.content_margin_top = 7 if tall else 4
+	_padding.content_margin_bottom = 6 if tall else 3
+	_column.add_theme_constant_override("separation", 1 if tall else 0)
+	reset_size()
+
+func _button(id: String, caption: String, key: int) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = extent
 	button.focus_mode = Control.FOCUS_NONE
 	button.accessibility_name = caption
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.tooltip_text = caption
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	button.draw.connect(func() -> void:
-		var picture := Rect2(Vector2.ZERO, extent)
-		var large := key == KEY_TAB
-		if large:
-			picture = Rect2(3, 1, 18, 18)
-		button.draw_texture_rect(Trim.art(art_id), picture, false)
-		if large:
-			HotbarSlot.draw_key(button, "Tab", Trim.GOLD))
-	for state in ["normal", "hover", "pressed"]:
-		var box := UiStyle.relief("button" if state == "normal" else "selected", 0)
+	if not id.is_empty():
+		button.custom_minimum_size = Vector2(16, 14)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var art := WorldArt.texture("ui/menu_%s.png" % id)
+		button.draw.connect(func() -> void:
+			button.draw_texture_rect(art, Rect2(1, 0, 14, 14), false))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var box: StyleBox = StyleBoxEmpty.new()
+		if not id.is_empty() and state in ["hover", "pressed"]:
+			box = UiStyle.inset(Color("714733"), Color("d49953"), 0)
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.pressed.connect(func() -> void: menu_requested.emit(key))
 	return button
 
 func _draw() -> void:
 	Trim.frame(self, Rect2(Vector2.ZERO, size))
-	Trim.crest(self, Vector2(size.x * 0.5, 1.1), 35)
-	for x in [2, size.x - 2]:
-		Trim.jewel(self, Vector2(x, size.y * 0.5), 3.2)
+	var flourish := UiStyle.Gilded.texture("flourish")
+	var y := (size.y - 20) * 0.5
+	draw_texture_rect(flourish, Rect2(-3.5, y, 7, 20), false)
+	draw_texture_rect(flourish, Rect2(size.x - 3.5, y, -7, 20), false)
 
 func _divider(row: HBoxContainer) -> void:
-	var line := ColorRect.new()
-	line.color = Color("97745e")
-	line.custom_minimum_size = Vector2(1, 20)
-	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 1)
-	pad.add_theme_constant_override("margin_right", 1)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_child(line)
-	row.add_child(pad)
+	var space := Control.new()
+	space.custom_minimum_size.x = 1
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(space)
 
-func set_experience(_level: int, current: int, needed: int, unspent: int = 0, traits: int = 0) -> void:
+func set_experience(level: int, current: int, needed: int, unspent: int = 0, traits: int = 0) -> void:
 	xp_bar.value = clampf(float(current) / maxf(1.0, float(needed)), 0.0, 1.0)
-	# Unspent skill points stay in sight (the first-hour bot that never opened
-	# the tree died twenty times at the Guardian; a player could too).
-	var text := "Опыт %d/%d" % [current, needed]
+	var text := "ур. %d · %d/%d" % [level, current, needed]
 	if unspent > 0:
 		text += "  ·  очков %d" % unspent
 	if traits > 0:
 		text += "  ·  Выбор черты" if traits == 1 else "  ·  Новые черты ×%d" % traits
 	xp_label.text = text + ("  [T]" if unspent + traits > 0 else "")
-	xp_label.add_theme_color_override("font_color", Trim.GOLD if unspent + traits > 0 else Trim.TEAL)
-	xp_bar.tooltip_text = "Опыт до следующего уровня"
+	xp_label.add_theme_color_override("font_color", Trim.GOLD if unspent + traits > 0 else UiStyle.TITLE)
 
-## Keep the bar centred at the bottom whatever its width.
 func _process(_delta: float) -> void:
 	var view := get_viewport_rect().size
-	position = Vector2(round((view.x - size.x) * 0.5), view.y - size.y - 5)
+	position = Vector2(round((view.x - size.x) * 0.5), view.y - size.y - (9 if view.y >= 420 else 5))

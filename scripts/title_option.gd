@@ -20,14 +20,14 @@ func _draw() -> void:
 	var pressed_down := is_pressed()
 	var mid := size.y * 0.5
 	var rect := Rect2(Vector2(0, 1 if pressed_down else 0), size)
-	_ribbon(rect.grow(0.9), Color("0a0e20d0"), Color("090e22e5"))
+	_ribbon(rect.grow(0.9), Color("200e12d0"), Color("190d17e5"))
 	if active:
 		_ribbon(rect, Color("fff5be"), Color("dd9c47"))
 		_ribbon(rect.grow(-1), Color("905535"), Color("7d4626"))
 		_ribbon(rect.grow(-1.6), Color("ffe6a1"), Color("e4a957") if not pressed_down else Color("c78d4f"))
 	else:
 		_ribbon(rect, Color("e5c181e8"), Color("98673dec"))
-		_ribbon(rect.grow(-0.9), Color("1d2b48f4"), Color("0c1229f2"))
+		_ribbon(rect.grow(-0.9), Color("43282bf4"), Color("21161ef2"))
 	for x in [9.5, size.x - 9.5]:
 		var at := Vector2(x, rect.position.y + mid)
 		if active:

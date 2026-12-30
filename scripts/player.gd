@@ -108,7 +108,7 @@ func _ready() -> void:
 	add_child(Footwork.new(visual))
 	_apply_look()
 	add_child(visual)
-	GroundShadows.attach(self, 15.0)
+	GroundShadows.attach(self, 19.0, -0.5)
 
 func heal(amount: int) -> void:
 	if health <= 0 or amount <= 0:
@@ -275,7 +275,10 @@ func _chibi_id() -> String:
 ## Pack chibi sprites when built (tools/art/chibi.py), else the drawn sheets.
 func _apply_look() -> void:
 	var keep := visual.direction_index
-	if not visual.configure_chibi(_chibi_id(), 10.0, 1.12):
+	# Both silhouettes stand about 31 game pixels tall. The heroine's hair
+	# reaches higher within her cell than the traveller's cropped artwork.
+	var scale_factor := 0.84 if hero_gender == "f" else 0.91
+	if not visual.configure_chibi(_chibi_id(), 10.0, scale_factor):
 		visual.chibi_id = ""
 		visual.configure(_walk_sheet(), 4, 8, 1.0, 8.0)
 		visual.offset = Vector2(0.0, -14.0)

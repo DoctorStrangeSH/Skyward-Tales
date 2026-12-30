@@ -177,6 +177,12 @@ var _shake_time: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
 
+func _enter_tree() -> void:
+	# The headless display server supplies a synthetic 64 × 64 window.
+	# Simulations use the base game viewport without that extra strip.
+	if DisplayServer.get_name() == "headless":
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+
 func _ready() -> void:
 	loot_rng.randomize()
 	crit_rng.randomize()
@@ -438,6 +444,7 @@ func _ready() -> void:
 	player = PLAYER_SCENE.instantiate() as PlayerCharacter
 	add_child(player)
 	player.global_position = GameSaveState.DEFAULT_PLAYER_POSITION
+	player.facing = Vector2(-1, 1).normalized()
 	player.stats_changed.connect(_refresh_hud)
 	player.experience_gained.connect(func(amount: int) -> void: crew.on_hero_experience(amount))
 	player.level_up.connect(_on_level_up)
@@ -466,6 +473,7 @@ func _ready() -> void:
 	player.phoenix_triggered.connect(func() -> void:
 		hud.show_title_card("Перо феникса!", 2.0)
 		Vfx.burst(self, player.global_position, [Color(1, 0.9, 0.5), Color(1, 0.5, 0.2), Color(1, 0.3, 0.1, 0)], 30, 120.0, 0.6))
+	get_viewport().size_changed.connect(_apply_camera_limits)
 	_apply_camera_limits()
 	StoryText.reset()
 
@@ -648,9 +656,7 @@ func camera_zoom() -> float:
 		return 1.5
 	if is_indoors():
 		return 1.25
-	if RegionCatalog.is_underground(RegionCatalog.style(current_region)):
-		return 1.0
-	return 0.90
+	return 1.0
 
 func apply_camera() -> void:
 	builder._apply_camera_limits()

@@ -47,6 +47,20 @@ func _run() -> void:
 	for lake in [Vector2(330, 260), Vector2(1715, 235)]:
 		if game.world.safe_village_position(lake, feet) != lake:
 			return _fail("unchanged lakes must not trigger village migration")
+	# Both sides of every inlet band stay reachable, while a snapshot
+	# from before the springs opened must never put the hero in open sky.
+	for band in CliffRim.COVE:
+		var mid := Vector2((band.x + band.z) * 0.5, (band.y + band.w) * 0.5)
+		var shore: Vector2 = game.world.safe_village_position(mid, feet)
+		if shore == mid or game.world.safe_village_position(shore, feet) != shore:
+			return _fail("missing inlet collision or invalid relocation")
+		for path_y in [665, 943]:
+			var path := Vector2(mid.x, path_y)
+			if game.world.safe_village_position(path, feet) != path:
+				return _fail("no access to the opposite banks at " + str(path))
+	var bank := game.world.get_node("CliffRim/TwinSprings")
+	if bank.get_child_count() != 2 or not (bank.get_child(0) is IslandWaterfall):
+		return _fail("missing springs")
 	var save := game.make_save_snapshot()
 	var blocked := Vector2(920, 510)
 	save.player.position = [blocked.x, blocked.y]

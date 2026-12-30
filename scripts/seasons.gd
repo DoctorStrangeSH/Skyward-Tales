@@ -102,13 +102,17 @@ func apply() -> void:
 			continue
 		var info: Array = node.get_meta("season_tree")
 		var file := tree_file(season, style, int(info[1]), info[2])
-		if file.is_empty() or not ResourceLoader.exists(HD + file):
-			file = str(info[0])
 		var sprite := node as Sprite2D
+		if file.is_empty() or not ResourceLoader.exists(HD + file):
+			sprite.texture = info[3]
+			sprite.offset = info[4]
+			sprite.scale = info[5]
+			continue
 		var texture: Texture2D = load(HD + file)
 		if texture == null or sprite.texture == texture:
 			continue
 		sprite.texture = texture
+		sprite.scale = Vector2.ONE * 0.5
 		var origin: Variant = manifest.get("world_hd/" + file, {}).get("origin", [texture.get_width() / 2, texture.get_height()])
 		sprite.offset = -Vector2(float(origin[0]), float(origin[1]))
 	if season == "summer":

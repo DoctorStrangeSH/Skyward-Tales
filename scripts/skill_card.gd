@@ -60,10 +60,10 @@ func setup(id: String, data: Dictionary, lock_reason: String, on_bar: bool) -> v
 		_restyle())
 
 func _restyle() -> void:
-	var box := UiStyle.inset(Color("22314d") if _hover else Color("121a2d"), Color("3c465e"))
+	var box := UiStyle.inset(Color("543333") if _hover else Color("261721"), Color("77513f"))
 	if _on_bar:
 		box.border_color = UiStyle.TEAL
-		box.bg_color = Color("1d414d") if _hover else Color("162f3a")
+		box.bg_color = Color("663b2f") if _hover else Color("442728")
 	elif _hover and locked.is_empty():
 		box.border_color = UiStyle.GOLD
 	add_theme_stylebox_override("panel", box)

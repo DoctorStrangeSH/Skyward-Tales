@@ -32,7 +32,7 @@ func push(text: String, duration: float = 2.5, kind: String = "info") -> void:
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var accent := Trim.TEAL if kind == "tip" else Trim.GOLD
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("101326ee")
+	style.bg_color = Color("281922ed")
 	style.border_color = Color(accent, 0.78)
 	style.border_width_top = 1
 	style.border_width_bottom = 1

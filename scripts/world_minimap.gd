@@ -11,8 +11,8 @@ signal open_map_requested
 
 const WORLD_SIZE := Vector2(1280.0, 864.0)
 const THUMB_SCALE := 6.0
-const HUD_SIZE := Vector2(148, 92)
-const AREA := Rect2(5, 17, 138, 70)
+const HUD_SIZE := Vector2(148, 94)
+const AREA := Rect2(4, 19, 140, 71)
 const Trim := preload("res://scripts/hud_trim.gd")
 
 var region_id: String = "greenreach"
@@ -67,7 +67,7 @@ func _world_size() -> Vector2:
 	return Vector2(float(value[0]), float(value[1]))
 
 func _area() -> Rect2:
-	return AREA if follow else Rect2(Vector2.ZERO, size)
+	return Rect2(AREA.position, AREA.size + size - HUD_SIZE) if follow else Rect2(Vector2.ZERO, size)
 
 ## Pixels per world unit in the current mode.
 func _scale() -> float:
@@ -98,8 +98,8 @@ func _draw() -> void:
 	var style := RegionCatalog.style(region_id)
 	var cave := RegionCatalog.is_underground(style)
 	if follow:
-		Trim.frame(self, Rect2(Vector2.ZERO, HUD_SIZE))
-		Trim.crest(self, Vector2(HUD_SIZE.x * 0.5, 1.0), 35)
+		Trim.frame(self, Rect2(Vector2.ZERO, size))
+		Trim.crest(self, Vector2(HUD_SIZE.x * 0.5, 0), 32)
 		_draw_region_banner()
 	# At 1280×720 every pixel in the HD thumbnail maps to one screen pixel.
 	# Align the texture to the display so movement keeps the ground sharp.
@@ -147,11 +147,8 @@ func _draw() -> void:
 	if not follow:
 		draw_rect(area, Color("a18156"), false, 1.0)
 	if follow:
-		draw_rect(area.grow(-1), Color("0d0e2570"), false, 2.0)
-		draw_rect(area.grow(0.5), Color("b88650"), false, 0.8)
-		for point in [area.position, area.end, Vector2(area.end.x, area.position.y), Vector2(area.position.x, area.end.y)]:
-			draw_circle(point, 1.55, Color("532731"), true, -1, true)
-			draw_circle(point - Vector2(.2, .28), 1.07, UiStyle.TITLE, true, -1, true)
+		draw_rect(area.grow(-0.75), Color("26130f88"), false, 1.5)
+		draw_rect(area.grow(0.35), Color("100c10"), false, 0.85)
 
 func _draw_clipped(texture: Texture2D, destination: Rect2, clip: Rect2, tint: Color = Color.WHITE) -> void:
 	var visible := destination.intersection(clip)
@@ -195,34 +192,29 @@ func _draw_shores(area: Rect2, world: Rect2) -> void:
 ## Match the horizontal gates placed by CliffRim.
 func _draw_bridges(area: Rect2, world: Rect2) -> void:
 	var size_x := _world_size().x
-	var bridge := WorldArt.texture("world_hd/cliffs/wide_rope_bridge.png")
+	var bridge := WorldArt.texture("world_hd/meadow/suspension.png")
 	for gate in RegionCatalog.get_region(region_id).get("gates", []):
 		var pos: Array = gate["position"]
 		var west := float(pos[0]) < 80
 		if not west and float(pos[0]) < size_x - 80:
 			continue
-		var start := Vector2(-328 if west else size_x - 12, float(pos[1]) - 70)
-		_draw_clipped(bridge, Rect2(world.position + start * _scale(), Vector2(342, 111) * _scale()), area)
+		var start := Vector2(-318 if west else size_x - 12, float(pos[1]) - 83)
+		_draw_clipped(bridge, Rect2(world.position + start * _scale(), Vector2(330, 150) * _scale()), area)
 
 func _draw_region_banner() -> void:
-	var title := RegionCatalog.display_name(region_id)
+	var title := RegionCatalog.display_name(region_id).to_upper()
 	var level := "ур. %d" % RegionCatalog.level(region_id)
-	var right := HUD_SIZE.x - 22
-	var level_width := Trim.FONT.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	var season_width := Trim.FONT.get_string_size(season_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	if season_width > 0:
-		draw_string(Trim.FONT, Vector2(0, 13), season_label, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, Trim.TEAL)
-		right -= season_width + 5
-	draw_string(Trim.FONT, Vector2(0, 13), level, HORIZONTAL_ALIGNMENT_RIGHT, right, 10, UiStyle.TITLE)
-	var available := right - level_width - 14
-	var title_size := 11
-	while title_size > 8 and Trim.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
+	var right := HUD_SIZE.x - 19
+	Trim.counter(self, Vector2(0, 14), right, level, 9, Trim.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	var available := right - ThemeDB.fallback_font.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x - 12
+	var title_size := 9
+	while title_size > 7 and ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
 		title_size -= 1
-	draw_string(Trim.FONT, Vector2(9, 13), title, HORIZONTAL_ALIGNMENT_LEFT, available, title_size, UiStyle.TITLE)
-	var dial := Vector2(HUD_SIZE.x - 13, 10)
-	draw_circle(dial, 6, Color("201936"), true, -1.0, true)
-	draw_circle(dial, 6, Color("b89668"), false, 0.6, true)
-	_draw_sky_clock(dial)
+	Trim.counter(self, Vector2(9, 14), available, title, title_size, UiStyle.TITLE)
+	_draw_sky_clock(Vector2(HUD_SIZE.x - 12, 10.5))
+	var hint := "Карта мира  [M]" if season_label.is_empty() else "Карта мира  [M]  ·  " + season_label
+	if tooltip_text != hint:
+		tooltip_text = hint
 
 ## Discovered landmarks (saved) and live icons together.
 func _all_markers() -> Array:
@@ -358,12 +350,8 @@ func _draw_edge_arrow(area: Rect2, at: Vector2, color: Color, size_mult: float, 
 	draw_colored_polygon(PackedVector2Array([a, b, c]), color)
 
 func _draw_hero(at: Vector2) -> void:
-	draw_circle(at, 7.5, Color("16182bc7"), true, -1, true)
-	draw_arc(at, 7.4, 0, TAU, 36, UiStyle.TITLE, 0.78, true)
-	draw_arc(at, 6.4, 0, TAU, 36, Color("4bc3dc"), 0.6, true)
 	var side := Vector2(-facing.y, facing.x)
-	var points := PackedVector2Array([at + facing * 5.0, at - facing * 3.0 + side * 3.5, at - facing * 1.5, at - facing * 3.0 - side * 3.5])
-	var outline := PackedVector2Array([at + facing * 6.5, at - facing * 4.2 + side * 4.8, at - facing * 2.0, at - facing * 4.2 - side * 4.8])
-	draw_colored_polygon(outline, Color(0.08, 0.06, 0.1))
-	draw_colored_polygon(points, Color(1.0, 0.97, 0.9))
-	draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2]]), Trim.TEAL)
+	var points := PackedVector2Array([at + facing * 4.3, at - facing * 3.2 + side * 3.2, at - facing * 2.1, at - facing * 3.2 - side * 3.2])
+	var border := points + PackedVector2Array([points[0]])
+	draw_polyline(border, Color("231316"), 1.9, true)
+	draw_colored_polygon(points, Color("fffdfa"))

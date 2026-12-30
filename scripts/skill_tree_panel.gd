@@ -226,7 +226,7 @@ func _trait_button(tier: int, id: String, accent: Color) -> Button:
 	effect.position = Vector2(36, 16)
 	button.add_child(effect)
 	if not unlocked:
-		button.modulate = Color("a4b1ce")
+		button.modulate = Color("c6ab98")
 	var note := "Откроется на уровне %d." % tier
 	if unlocked:
 		note = "Черта выбрана." if chosen else "Нажмите, чтобы выбрать. Заменить черту можно бесплатно."
@@ -278,9 +278,9 @@ func _skill_button(player: PlayerCharacter, skill_id: String, definition: Dictio
 
 func _style_node(button: Button, accent: Color, learned: bool, available: bool) -> void:
 	var edge := UiStyle.GOLD if available else (accent if learned else UiStyle.SLOT_EDGE)
-	var fill := Color("102443") if available else UiStyle.SLOT_BG
+	var fill := Color("3f262a") if available else UiStyle.SLOT_BG
 	if learned:
-		fill = Color("072036").lerp(accent, 0.21)
+		fill = Color("2d1a21").lerp(accent, 0.21)
 	var box := UiStyle.inset(fill, edge, 1)
 	box.content_margin_left = 5
 	button.add_theme_stylebox_override("normal", box)

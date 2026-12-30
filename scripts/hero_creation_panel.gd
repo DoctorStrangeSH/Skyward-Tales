@@ -5,6 +5,7 @@ signal confirmed(hero_name: String, gender: String)
 signal cancelled
 
 const Calling := preload("res://scripts/calling.gd")
+const Tableau := preload("res://scripts/hero_tableau.gd")
 const Trim := preload("res://scripts/hud_trim.gd")
 const CARD_SIZE := Vector2(164, 146)
 
@@ -61,8 +62,8 @@ func _ready() -> void:
 	_place(back, 0, 277, 126, 28)
 	var start := Button.new()
 	start.text = "Начать приключение"
-	start.add_theme_stylebox_override("normal", UiStyle.inset(Color("154e58"), UiStyle.GOLD, 2))
-	start.add_theme_stylebox_override("hover", UiStyle.inset(Color("216975"), UiStyle.TITLE, 2))
+	start.add_theme_stylebox_override("normal", UiStyle.inset(Color("733c28"), UiStyle.GOLD, 2))
+	start.add_theme_stylebox_override("hover", UiStyle.inset(Color("95572f"), UiStyle.TITLE, 2))
 	start.add_theme_font_override("font", UiStyle.DISPLAY_FONT)
 	start.add_theme_font_size_override("font_size", 15)
 	start.add_theme_color_override("font_color", UiStyle.TITLE)
@@ -82,7 +83,7 @@ func _ornaments() -> void:
 	for x in [0, 371]:
 		_canvas.draw_line(Vector2(x, 12), Vector2(x + 141, 12), Color("a17749"))
 		Trim.jewel(_canvas, Vector2(x + (141 if x == 0 else 0), 12), 3)
-	_canvas.draw_line(Vector2(0, 226), Vector2(512, 226), Color("526689"))
+	_canvas.draw_line(Vector2(0, 226), Vector2(512, 226), Color("a17749"))
 	Trim.jewel(_canvas, Vector2(256, 226), 3)
 
 func _create_name_field() -> void:
@@ -121,22 +122,26 @@ func _card(id: String) -> void:
 		var edge := UiStyle.TITLE if "pressed" in state else UiStyle.SLOT_EDGE
 		if state in ["focus", "hover"]:
 			edge = UiStyle.TEAL
-		var frame := UiStyle.inset(Color("071023"), edge, 0)
+		var frame := UiStyle.inset(Color("22131a"), edge, 0)
 		frame.set_border_width_all(2 if "pressed" in state else 1)
 		card.add_theme_stylebox_override(state, frame)
-	var portrait := UiStyle.icon("", 0)
+	var stage := Control.new()
+	stage.mouse_filter = MOUSE_FILTER_IGNORE
+	stage.size = CARD_SIZE - Vector2(6, 6)
+	stage.position = Vector2(3, 3)
+	stage.clip_contents = true
+	card.add_child(stage)
+	var portrait := Tableau.new()
 	_portraits[id] = portrait
-	portrait.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.size = CARD_SIZE - Vector2(6, 6)
-	portrait.position = Vector2(3, 3)
-	card.add_child(portrait)
+	stage.add_child(portrait)
+	stage.visibility_changed.connect(func() -> void:
+		portrait.process_mode = PROCESS_MODE_INHERIT if stage.is_visible_in_tree() else PROCESS_MODE_DISABLED)
 	var veil := Control.new()
 	veil.mouse_filter = MOUSE_FILTER_IGNORE
 	veil.draw.connect(func() -> void:
 		var shade := PackedVector2Array([Vector2(3, 81), Vector2(161, 81), Vector2(161, 128), Vector2(3, 128)])
-		var deep := Color("061128fa")
-		var clear := Color("06112800")
+		var deep := Color("24141bfa")
+		var clear := Color("24141b00")
 		veil.draw_polygon(shade, PackedColorArray([clear, clear, deep, deep]))
 		veil.draw_rect(Rect2(3, 128, 158, 15), deep)
 		if card.button_pressed:
@@ -162,7 +167,7 @@ func select_gender(value: String) -> void:
 		name_edit.text = StoryText.DEFAULT_NAMES[gender]
 		_name_touched = false
 	for id in Calling.IDS:
-		_portraits[id].texture = Calling.portrait(id, gender)
+		_portraits[id].setup(id, gender)
 	preview.configure_chibi("hero_" + gender, 10.0, 1.12)
 	preview.set_direction_vector(Vector2.DOWN)
 	select_calling(calling)
@@ -171,7 +176,7 @@ func select_calling(id: String) -> void:
 	calling = Calling.valid_id(id)
 	for key in _cards:
 		_cards[key].button_pressed = key == calling
-		_portraits[key].self_modulate = Color.WHITE if key == calling else Color("c2c6d6")
+		_portraits[key].modulate = Color.WHITE if key == calling else Color("dbd6d5")
 	preview.set_calling(calling)
 	var path: Dictionary = Calling.PATHS[calling]
 	_technique.text = "[1]   %s    ·    %s" % [path.technique, path.action]

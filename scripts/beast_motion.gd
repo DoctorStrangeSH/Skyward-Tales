@@ -63,15 +63,23 @@ func _equip(id: String) -> void:
 	_aerial = kind in FLY
 	_spring = kind in HOP
 	_sprint = kind in RUN
-	_edge = float(LENGTH[kind])
+	_edge = float(LENGTH[kind]) * (0.90 if LENGTH[kind] >= 55 else 0.84)
 	if _enemy.has_meta("bounty"):
 		_edge *= 1.3
 	elif not _enemy.elite_id.is_empty() and not Art.SPECIAL_NAMES.has(kind):
 		_edge *= 1.13
 	_unit = _edge / maxf(texture.get_height(), texture.get_width())
-	var height := texture.get_height() * _unit
-	_enemy.combat_feedback.bar_y = -ceilf(height) - (19.0 if _aerial else 9.0)
+	_update_bar_position()
 	_enemy.combat_feedback.queue_redraw()
+
+# Measure from the current pose, including the lift during a leap.
+func _update_bar_position() -> void:
+	var head := _travel.y - float(texture.get_height()) * _unit * _stretch.y
+	var feedback := _enemy.combat_feedback
+	var above := floorf(head) - 8.0
+	if feedback.bar_y != above:
+		feedback.bar_y = above
+		feedback.queue_redraw()
 
 func strike(direction: Vector2, duration: float) -> void:
 	_direction = direction.normalized()
@@ -171,3 +179,4 @@ func _process(delta: float) -> void:
 	scale = _stretch * _unit / visual.scale
 	position = _travel / visual.scale
 	rotation = _lean
+	_update_bar_position()

@@ -62,13 +62,20 @@ func _draw() -> void:
 	var art := "props/chest_%s_%s.png" % [tier, "open" if is_opened else "closed"]
 	if not ResourceLoader.exists("res://assets/" + art):
 		art = "props/chest_open.png" if is_opened else "props/chest_closed.png"
-	WorldArt.draw_prop(self, art, false, Vector2.ZERO, Vector2(2.0 - squash, squash))
+	var jewelled := chest_id == "greenreach_cartographer_cache"
+	if jewelled and not is_opened:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var cache := preload("res://scripts/meadow_art.gd").art("blue_gold_chest")
+		draw_texture_rect(cache, Rect2(-18, -29, 36, 31), false)
+	else:
+		var zoom := 1.55 if jewelled else 1.0
+		WorldArt.draw_prop(self, art, false, Vector2.ZERO, Vector2(2.0 - squash, squash) * zoom)
 	if not is_opened:
 		# A glint runs over the lid every few seconds so chests catch the eye.
 		var phase := fmod(_twinkle, 3.0)
 		if phase < 0.5:
 			var t := phase / 0.5
-			var at := Vector2(-6 + 12 * t, -12)
+			var at := Vector2(-6 + 12 * t, -21 if jewelled else -12)
 			var size := 3.0 * sin(t * PI)
 			var color := Color(1, 1, 0.9, 0.9)
 			draw_line(at - Vector2(size, 0), at + Vector2(size, 0), color, 1.0)

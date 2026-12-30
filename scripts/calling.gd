@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Each background teaches one opening technique. Gear and subsequent
 ## lessons remain interchangeable. Loading a save never grants a second kit.
-const Atlas := preload("res://scripts/ui_atlas.gd")
+const Tableau := preload("res://scripts/hero_tableau.gd")
 const IDS := ["blade", "ranger", "mystic"]
 const PATHS := {
 	"blade": {
@@ -34,8 +34,33 @@ static func valid_id(id: String) -> String:
 static func title(id: String) -> String:
 	return PATHS[valid_id(id)].title
 
-static func portrait(id: String, gender: String) -> Texture2D:
-	return Atlas.portrait(IDS.find(valid_id(id)) + (3 if gender == "f" else 0))
+## Draw the same costume as the creation cards. Keep one still per hero
+## and gender, so opening the journal and dialogue never spins up extra
+## animations. The window owns these six small, one-shot canvases.
+static var _portraits := {}
+
+static func portrait(id: String, gender: String) -> AtlasTexture:
+	id = valid_id(id)
+	gender = "f" if gender == "f" else "m"
+	var key := id + gender
+	if not _portraits.has(key):
+		var view := SubViewport.new()
+		view.size = Vector2i(320, 320)
+		view.disable_3d = true
+		view.gui_disable_input = true
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var stage := Tableau.new()
+		stage.scale = Vector2.ONE * 3.36
+		stage.position = Vector2(-104, 0)
+		view.add_child(stage)
+		stage.setup(id, gender, true)
+		var tile := AtlasTexture.new()
+		tile.atlas = view.get_texture()
+		tile.region = Rect2(0, 0, 320, 320)
+		_portraits[key] = tile
+		var tree := Engine.get_main_loop() as SceneTree
+		tree.root.add_child.call_deferred(view)
+	return _portraits[key]
 
 ## At a milestone choose one of the three disciplines. Each row is independent
 ## of both the opening kit and the points spent in the original talent tree.

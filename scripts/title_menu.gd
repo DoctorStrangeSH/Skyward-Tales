@@ -24,6 +24,10 @@ var _pending_slot := 0
 var _last_option: Button
 static var _display_applied := false
 
+func _enter_tree() -> void:
+	if DisplayServer.get_name() == "headless":
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+
 func _ready() -> void:
 	get_tree().paused = false
 	GameAudio.music("title")
@@ -53,12 +57,15 @@ func _ready() -> void:
 	_add_button("Сохранения", _show_slots.bind("load"))
 	_add_button("Настройки", _show_settings)
 	_add_button("Выход", _exit_game)
-	var version := UiStyle.label("v" + str(ProjectSettings.get_setting("application/config/version", "dev")), 8, Color("dce5f4b0"))
-	version.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	version.position = Vector2(10, 340)
+	var version := UiStyle.label("v" + str(ProjectSettings.get_setting("application/config/version", "dev")), 8, Color("f5dbb6bb"))
 	add_child(version)
+	version.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	version.offset_left = 10
+	version.offset_right = 65
+	version.offset_top = -20
+	version.offset_bottom = -7
 	_overlay = ColorRect.new()
-	_overlay.color = Color("050b20ae")
+	_overlay.color = Color("1a0e19b8")
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_overlay)
 	var center := CenterContainer.new()

@@ -3,6 +3,8 @@ extends Node2D
 ## Painted at the same scale as tools/art/hero_hd.py. Coordinate (0, 0)
 ## is the foot line, 108 px from the top of the original 128 x 128 cell.
 const PALETTE := preload("res://assets/shaders/traveller.gdshader")
+const Atlas := preload("res://scripts/traveller_atlas.gd")
+const Pixels := preload("res://scripts/combat_pixels.gd")
 const MANTLES := preload("res://assets/world_hd/travellers/mantles.svg")
 const DEFAULTS := {"blade": "sword", "ranger": "bow", "mystic": "staff"}
 const WEAPONS := {
@@ -24,6 +26,11 @@ static var _fabric: Texture2D
 const GRIP := [Vector2(12, -23), Vector2(13, -23), Vector2(6, -23), Vector2(10, -24), Vector2(13, -25)]
 var calling := "blade"
 var weapon := ""
+## Let creation previews show equipped weapons even without an attack.
+var showcase := false:
+	set(value):
+		showcase = value
+		queue_redraw()
 var _dye := ShaderMaterial.new()
 var _actor: Node
 var _shield := ""
@@ -59,6 +66,7 @@ func fit(id: String, blonde: bool) -> void:
 	_dye.shader = PALETTE
 	_dye.set_shader_parameter("calling", _style)
 	_dye.set_shader_parameter("blonde", blonde)
+	_dye.set_shader_parameter("traveller", Atlas.texture())
 	_dye.set_shader_parameter("idle_loop", get_parent()._get_texture(get_parent()._chibi_path("idle")))
 	_dye.set_shader_parameter("run_loop", get_parent()._get_texture(get_parent()._chibi_path("walk")))
 	get_parent().material = _dye
@@ -80,7 +88,7 @@ func show_equipment(actor: Node) -> void:
 		queue_redraw()
 
 const Motion := preload("res://scripts/hero_motion.gd")
-const FABRIC := [Color("c81f30"), Color("197557"), Color("4737a0")]
+const FABRIC := [Color("152f67"), Color("197557"), Color("4737a0")]
 const LIGHT := [Color("ffb756"), Color("64ffd2"), Color("9cd7ff")]
 # Texture rectangle relative to the grip and its tip in the unrotated art.
 const HANDLE := {
@@ -100,9 +108,7 @@ var _seated := false
 var _last_weapon := ""
 var _bow_pull := 0.0
 var _cast_start_pull := 0.0
-var _cloth_side := -1.0
-var _trail := PackedVector2Array()
-var _trail_age := PackedFloat32Array()
+var _drawn := 0.0
 
 func pose(row: int, step: int, walking: bool, action: String, motion: String) -> void:
 	_row = row
@@ -113,8 +119,6 @@ func pose(row: int, step: int, walking: bool, action: String, motion: String) ->
 
 func start_motion(name: String, seconds: float, impact: float, heading: Vector2) -> void:
 	_cast_start_pull = _bow_pull
-	_trail.clear()
-	_trail_age.clear()
 	rig.begin(name, seconds, impact, heading)
 
 func tick(delta: float, direction: Vector2, pace: float) -> void:
@@ -131,9 +135,13 @@ func tick(delta: float, direction: Vector2, pace: float) -> void:
 	var side := -1.0 if rig.row >= 5 else 1.0
 	var lean: Vector2 = Motion.LEAN[rig.row]
 	_dye.set_shader_parameter("lean", lean * Vector2(side, 1))
-	_cloth_side = lerpf(_cloth_side, -side, 1.0 - exp(-21.0 * delta))
+	# Keep the village silhouette clean. Draw the blade at the start of
+	# a strike and hold it through the combo, then put it away.
+	if braced or rig.action in ["charge", "cast", "spin", "slash1", "slash2", "hit"]:
+		_drawn = 0.72
+	else:
+		_drawn = maxf(0.0, _drawn - delta)
 	_hand(delta, side)
-	_record_tip()
 	queue_redraw()
 
 func _hand(delta: float, side: float) -> void:
@@ -193,19 +201,6 @@ func _hand(delta: float, side: float) -> void:
 	_seated = true
 	_last_weapon = weapon
 
-func _record_tip() -> void:
-	while not _trail_age.is_empty() and _trail_age[0] + 0.079 < rig.clock:
-		_trail_age.remove_at(0)
-		_trail.remove_at(0)
-	if rig.attack < 0.25 or not TIP.has(weapon):
-		return
-	var tip: Vector2 = TIP[weapon]
-	var point := rig.body * (_grip + Vector2.from_angle(_angle) * tip.length())
-	if not _trail.is_empty() and point.distance_to(_trail[-1]) < 1:
-		return
-	_trail.append(point)
-	_trail_age.append(rig.clock)
-
 func _draw() -> void:
 	var row := rig.row
 	var view := mini(row, 8 - row)
@@ -214,51 +209,18 @@ func _draw() -> void:
 	var shift: Vector2 = Motion.LEAN[row] * maxf(rig.drive, rig.tuck) + rig.upper * Vector2(flip, 1)
 	if row == 7:
 		shift += Vector2.ONE * (1.0 - rig.drive)
-	if _style == 0:
-		draw_set_transform_matrix(rig.body)
-		_scarf(Vector2((shift.x + view * 2) * flip, -36 + shift.y))
+	if not _blonde:
+		shift = (rig.upper + Vector2(rig.facing.x * rig.drive * 3, 0)) * Vector2(flip, 1)
 	draw_set_transform_matrix(rig.body * mirror)
-	if not _blonde and _style != 1:
-		_overlay(view, 3, shift + Vector2.UP * (3 if view in [1, 2] else 2))
-	_overlay(view, _style, shift + Vector2.DOWN)
-	if rig.action not in ["roll", "faint"]:
-		draw_set_transform_matrix(Transform2D.IDENTITY)
-		for i in range(1, _trail.size()):
-			var fade := smoothstep(0, 0.077, 0.077 - (rig.clock - _trail_age[i]))
-			draw_line(_trail[i - 1], _trail[i], Color(LIGHT[_style], 0.37 * fade), 6.0 * fade + 0.1, true)
-			draw_line(_trail[i - 1], _trail[i], Color("fffada", 0.85 * fade), 1.8, true)
+	if _style != 0:
+		_overlay(view, _style, shift + Vector2.DOWN)
+	if rig.action not in ["roll", "faint"] and (showcase or _drawn > 0.0 or weapon in ["staff", "bow"]):
 		draw_set_transform_matrix(rig.body)
 		_arms(view, flip)
 
 func _overlay(view: int, layer: int, shift: Vector2) -> void:
-	# The loose end of the crimson scarf is drawn separately.
-	var inset := 18 if layer == 0 else 0
-	var src := Rect2(view * 64 + inset, layer * 72, 64 - inset, 72)
-	draw_texture_rect_region(_fabric, Rect2(Vector2(-32 + inset, -87) + shift, src.size), src)
-
-func _scarf(anchor: Vector2) -> void:
-	var edge := PackedVector2Array()
-	var lining := PackedVector2Array()
-	var folds := PackedVector2Array()
-	for i in 10:
-		var t := i / 9.0
-		var sway := sin(rig.clock * 5.2 - t * 5.3) * t
-		var p := anchor + Vector2(_cloth_side * (26.0 + rig.drive * 7.0) * t + rig.wind * t * t,
-			(6 - 7 * rig.drive) * t + sway * (2.1 + rig.drive) + (rig.flutter - 2 * rig.attack) * t)
-		var width := 3.35 - t * 0.95
-		edge.append(p - Vector2(0, width))
-		lining.append(p + Vector2(0, width))
-		folds.append(p + Vector2(0, width * 0.35))
-	for i in range(1, edge.size()):
-		_strip(edge, lining, i, Color("61102a"))
-		_strip(edge, folds, i, Color("d9272b") if i < 7 else Color("af1626"))
-	draw_polyline(edge, Color("ff7943"), 1.05, true)
-	draw_line(edge[8], lining[8], Color("ffe18a"), 1.15, true)
-
-func _strip(top: PackedVector2Array, bottom: PackedVector2Array, i: int, color: Color) -> void:
-	# A turn briefly folds the ribbon edge-on.
-	if absf(top[i].x - top[i - 1].x) > 0.05:
-		draw_colored_polygon(PackedVector2Array([top[i - 1], top[i], bottom[i], bottom[i - 1]]), color)
+	var src := Rect2(view * 64, layer * 72, 64, 72)
+	draw_texture_rect_region(_fabric, Rect2(Vector2(-32, -87) + shift, src.size), src)
 
 func _arms(view: int, side: float) -> void:
 	if not _shield.is_empty() and (view < 3 or rig.guard > 0.1):
@@ -284,6 +246,12 @@ func _arms(view: int, side: float) -> void:
 		var intensity := maxf(rig.charge, rig.cast)
 		if weapon == "staff" or intensity > 0.0:
 			_spark(tip, intensity, Color("64e0ff") if weapon == "staff" else LIGHT[_style])
+		elif rig.attack > 0.0:
+			# Combat already paints the sweep. Keep just a contact glint at
+			# the tip, independent of how many frames the attack took.
+			var flash := rig.attack * (1.0 - smoothstep(0, 0.10, absf(rig.age - rig.contact)))
+			Pixels.glow(self, tip, 10.0, Color(LIGHT[_style], 0.72 * flash))
+			Pixels.stamp(self, "star" if _style == 0 else "sky", tip, 1.0 + 0.4 * flash, flash)
 	# Tiny bronze glove and the near edge of the cuff.
 	draw_circle(Vector2.ZERO, 3.55, Color("26192c"))
 	draw_circle(Vector2(0, -0.5), 2.75, Color("a45730"))

@@ -79,7 +79,7 @@ func _build() -> void:
 			tree_scale = 1.0 + float(int(pos.x + pos.y) % 4) * 0.065
 		var tree := _add_sprite(tree_file, pos + Vector2(0, 10), 5.0, tree_scale)
 		if tree != null:
-			tree.set_meta("season_tree", [tree_file, variant, pos])
+			tree.set_meta("season_tree", [tree_file, variant, pos, tree.texture, tree.offset, tree.scale])
 		_add_wall(pos + Vector2(0.0, 5.0), Vector2(10.0, 11.0), true)
 	for prop in terrain.get("props", []):
 		# On the initial scene load the world is ready before the director.
@@ -105,6 +105,11 @@ func _build() -> void:
 	_add_decor_bushes(style)
 	if region_id == "greenreach":
 		_dress_greenreach()
+	if RegionCatalog.is_underground(style):
+		if region_id not in ["hero_home", "guild_lodge", "ship_deck"]:
+			preload("res://scripts/cavern_details.gd").decorate(self, terrain, region_id)
+	else:
+		preload("res://scripts/wayside_gardens.gd").new().decorate(self, region_id)
 	_add_ambient()
 	_create_world_collisions()
 	_bake_navigation()
@@ -121,21 +126,21 @@ func _add_decor_bushes(style: String) -> void:
 ## Only scenery without collision belongs here. Walkable features, fences
 ## and buildings are defined alongside their footprints in regions.json.
 const GREENREACH_DECOR := {
-	"flowered_bench": [Vector2(342, 571), Vector2(445, 809), Vector2(709, 578), Vector2(878, 668)],
+	"flowered_bench": [Vector2(356, 567), Vector2(445, 809), Vector2(709, 578), Vector2(878, 668)],
 	"flowered_stone_wall": [Vector2(678, 670), Vector2(499, 523), Vector2(620, 523)],
-	"oak_barrels": [Vector2(141, 566), Vector2(837, 726)],
-	"canvas_sacks": [Vector2(239, 562), Vector2(689, 914)],
+	"oak_barrels": [Vector2(837, 726)],
+	"canvas_sacks": [Vector2(689, 914)],
 	"jar_crate": [Vector2(676, 726)],
 	"woven_rug": [Vector2(808, 740)],
-	"flower_box": [Vector2(214, 590), Vector2(336, 538), Vector2(430, 538), Vector2(515, 484), Vector2(611, 484)],
-	"sunflowers": [Vector2(112, 475), Vector2(258, 480), Vector2(398, 928), Vector2(699, 948)],
+	"flower_box": [Vector2(268, 592), Vector2(336, 538), Vector2(430, 538), Vector2(515, 484), Vector2(611, 484)],
+	"sunflowers": [Vector2(112, 475), Vector2(398, 928), Vector2(699, 948)],
 	"blue_rock_flowers": [Vector2(114, 710), Vector2(282, 573), Vector2(879, 546), Vector2(1377, 304), Vector2(1450, 1054)],
-	"lupines": [Vector2(45, 561), Vector2(98, 793), Vector2(452, 586), Vector2(630, 478), Vector2(886, 607), Vector2(660, 944)],
+	"lupines": [Vector2(40, 534), Vector2(202, 720), Vector2(452, 586), Vector2(630, 478), Vector2(886, 607), Vector2(660, 944)],
 	"mossy_log": [Vector2(97, 466), Vector2(433, 306), Vector2(946, 401), Vector2(1299, 764), Vector2(1038, 1184)],
-	"rocks": [Vector2(109, 552), Vector2(37, 749), Vector2(219, 799), Vector2(849, 503), Vector2(1020, 697)],
-	"crystal_rocks": [Vector2(142, 775), Vector2(1070, 558), Vector2(1452, 872)],
-	"flowers_gold": [Vector2(52, 581), Vector2(117, 550), Vector2(243, 466), Vector2(212, 693), Vector2(73, 756), Vector2(299, 701), Vector2(119, 763), Vector2(353, 587), Vector2(688, 530), Vector2(854, 606)],
-	"flowers_white": [Vector2(43, 526), Vector2(71, 561), Vector2(103, 588), Vector2(260, 568), Vector2(299, 588), Vector2(201, 714), Vector2(157, 684), Vector2(122, 777), Vector2(42, 758), Vector2(444, 560), Vector2(655, 686), Vector2(866, 514), Vector2(690, 540)],
+	"rocks": [Vector2(91, 582), Vector2(36, 720), Vector2(216, 739), Vector2(849, 503), Vector2(1020, 697)],
+	"crystal_rocks": [Vector2(186, 744), Vector2(1070, 558), Vector2(1452, 872)],
+	"flowers_gold": [Vector2(52, 581), Vector2(117, 550), Vector2(286, 472), Vector2(212, 693), Vector2(73, 719), Vector2(299, 701), Vector2(119, 741), Vector2(353, 587), Vector2(688, 530), Vector2(854, 606)],
+	"flowers_white": [Vector2(43, 526), Vector2(71, 561), Vector2(103, 588), Vector2(176, 566), Vector2(345, 578), Vector2(201, 714), Vector2(157, 684), Vector2(139, 745), Vector2(15, 716), Vector2(444, 560), Vector2(655, 686), Vector2(866, 514), Vector2(690, 540)],
 }
 const GARDEN_SCALE := {
 	"oak_barrels": 0.83, "canvas_sacks": 0.82, "flower_box": 0.88, "woven_rug": 0.87,
@@ -190,16 +195,17 @@ func _add_doorstep(kind: String, foot: Vector2) -> void:
 
 func _dress_greenreach() -> void:
 	# Lamps on the bridge landings, plaza and beside the cottage gates.
-	for at in [Vector2(30, 603), Vector2(111, 681), Vector2(317, 529), Vector2(443, 529),
+	for at in [Vector2(182, 693), Vector2(317, 529), Vector2(443, 529),
 			Vector2(508, 671), Vector2(612, 671), Vector2(163, 1278), Vector2(270, 1278)]:
 		_add_sprite("village_lamp.png", at, 0.0, 1.15)
 		_add_halo(at + Vector2(5, -30))
 		_add_glow(at + Vector2(5, -30), false)
 		_add_sprite("village_flowers_a.png", at + Vector2(-5, 3), 2.0, 0.79)
-	_add_glow(Vector2(148, 518), false)
-	_add_sprite("village_sign.png", Vector2(76, 603), 0.0, 1.22)
+	_add_sprite("banner_lantern.png", Vector2(8, 610))
+	_add_glow(Vector2(201, 485), false)
+	_add_sprite("village_sign.png", Vector2(42, 605), 0.0, 1.22)
 	# Short rails around flowerbeds, with open ends facing the paths.
-	for start in [Vector2(285, 595), Vector2(432, 595), Vector2(623, 597),
+	for start in [Vector2(384, 587), Vector2(452, 587), Vector2(623, 597),
 			Vector2(823, 681), Vector2(430, 859), Vector2(634, 859)]:
 		for i in 2:
 			_add_sprite("village_fence_h.png", start + Vector2(i * 34, 0))
@@ -208,6 +214,16 @@ func _dress_greenreach() -> void:
 	if compass != null:
 		compass.z_index = -98
 		compass.modulate = Color(1.0, 0.98, 0.93, 0.92)
+	var stones := preload("res://assets/world_hd/meadow/small_stone_scatter.png")
+	for at in [Vector2(87, 617), Vector2(159, 626), Vector2(310, 615), Vector2(444, 618)]:
+		var gravel := Sprite2D.new()
+		gravel.texture = stones
+		gravel.position = at
+		gravel.scale = Vector2(0.75, 0.39)
+		gravel.flip_h = at.x > 130
+		gravel.modulate.a = 0.76
+		gravel.z_index = -98
+		add_child(gravel)
 	for id: String in GREENREACH_DECOR:
 		for at in GREENREACH_DECOR[id]:
 			var sway := 2.5 if id in ["sunflowers", "lupines", "flowers_gold", "flowers_white"] else 0.0
@@ -565,6 +581,17 @@ func _add_hd_layer(file: String, layer_z: int) -> void:
 	sprite.scale = Vector2.ONE / HD_K
 	sprite.z_index = layer_z
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if RegionCatalog.style(region_id) in ["day", "sky", "haven", "night", "marsh", "coast", "spires", "mountain"]:
+		var grass := ShaderMaterial.new()
+		grass.shader = preload("res://assets/shaders/meadow.gdshader")
+		grass.set_shader_parameter("world_size", map_size())
+		grass.set_shader_parameter("village", region_id == "greenreach")
+		grass.set_shader_parameter("cove", CliffRim.COVE)
+		grass.set_shader_parameter("sprigs", preload("res://assets/world_hd/meadow/grass_sprigs.png"))
+		for prop in terrain.get("props", []):
+			if prop.kind == "decor_wagon":
+				grass.set_shader_parameter("cart_x", float(prop.position[0]))
+		sprite.material = grass
 	add_child(sprite)
 
 ## Foliage sways in the wind (assets/shaders/foliage_sway.gdshader); one
@@ -588,9 +615,16 @@ static func sway_material(strength: float) -> ShaderMaterial:
 		_sway_materials[strength] = material
 	return _sway_materials[strength]
 
+const Meadow := preload("res://scripts/meadow_art.gd")
+
 func _add_sprite(file: String, base: Vector2, sway: float = 0.0, factor: float = 1.0) -> Sprite2D:
-	var hd := ResourceLoader.exists(HD_DIR + file)
-	var texture: Texture2D = (load(HD_DIR + file) as Texture2D) if hd else _texture(file)
+	var meadow := region_id == "greenreach" and Meadow.PROPS.has(file)
+	var hd := meadow or ResourceLoader.exists(HD_DIR + file)
+	var texture: Texture2D
+	if meadow:
+		texture = Meadow.art(Meadow.PROPS[file][0])
+	else:
+		texture = (load(HD_DIR + file) as Texture2D) if hd else _texture(file)
 	if texture == null:
 		return null
 	var sprite := Sprite2D.new()
@@ -602,6 +636,8 @@ func _add_sprite(file: String, base: Vector2, sway: float = 0.0, factor: float =
 	var key := ("world_hd/" if hd else "world/") + file
 	var origin: Variant = art_manifest.get(key, {}).get("origin", [texture.get_width() / 2, texture.get_height()])
 	sprite.offset = -Vector2(float(origin[0]), float(origin[1]))
+	if meadow:
+		Meadow.fit(sprite, file, factor)
 	sprite.position = base
 	if sway > 0.0 and RegionCatalog.style(region_id) not in ["cave", "crypt", "magma"]:
 		sprite.material = sway_material(sway)
@@ -702,6 +738,11 @@ func _create_world_collisions() -> void:
 		# posts, fences and ponds outdoors do not.
 		if walled:
 			wall.set_meta("wall", true)
+	if region_id == "greenreach":
+		for rect in CliffRim.COVE:
+			var start := Vector2(rect.x, rect.y)
+			var extent := Vector2(rect.z, rect.w) - start
+			_add_wall(start + extent * 0.5, extent, true)
 	_add_water_walls()
 
 ## Owner's list №39: nobody walks on lakes, bogs or lava. Each pool is cut

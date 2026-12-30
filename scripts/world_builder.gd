@@ -195,6 +195,8 @@ func _apply_camera_limits() -> void:
 	# Keep the visible world rectangle in sync with all four camera distances.
 	var zoom := game.camera_zoom()
 	camera.zoom = Vector2(zoom, zoom)
+	# Put the hero slightly above centre to keep the near shore visible.
+	camera.position.y = 20.0 if game.current_region == "greenreach" and zoom <= 1.0 else 0.0
 	var size: Vector2 = game.world.map_size()
 	# On floating islands the camera may look past the rim into the sky.
 	var view := 110 if game.world.has_method("has_apron") and game.world.has_apron() else 0
@@ -211,7 +213,7 @@ func _apply_camera_limits() -> void:
 		south_view = int(clampf(float(RegionCatalog.terrain(game.current_region).get("camera_bottom_margin", south_view)), 0.0, 160.0))
 	var bottom := size.y + south_view
 	# A land smaller than the screen sits in the middle of it.
-	var seen := Vector2(640, 360) / zoom
+	var seen := game.get_viewport_rect().size / zoom
 	if right - left < seen.x:
 		var pad := (seen.x - (right - left)) * 0.5
 		left -= pad

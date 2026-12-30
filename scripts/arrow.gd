@@ -5,6 +5,8 @@ class_name Arrow
 ## it touches (main._strike: crits, ripostes, combos, the imbued element and
 ## the hit streak all work for arrows too). Aimed shots pierce.
 
+const Pixels := preload("res://scripts/combat_pixels.gd")
+var _travel := 0.0
 var game: SkywardGame
 var direction: Vector2 = Vector2.RIGHT
 var speed: float = 330.0
@@ -29,6 +31,8 @@ func setup(owner_game: SkywardGame, flight: Vector2, arrow_damage: int, pierces:
 func _physics_process(delta: float) -> void:
 	var start := global_position
 	global_position += direction * speed * minf(lifetime, delta)
+	_travel += global_position.distance_to(start)
+	queue_redraw()
 	lifetime -= delta
 	# Sweep the travelled segment. A quick shot hits the first body along
 	# the path, even if an enemy farther away was spawned first.
@@ -64,20 +68,14 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	# Rotation changes the shaft direction, never its height above ground.
-	draw_set_transform(Vector2.UP.rotated(-rotation) * 8.0)
+	draw_set_transform(Vector2.UP.rotated(-rotation) * 11.0)
 	var color := Color("ffcb58") if precise else Color("75e7ff")
 	var element: String = game.combos.imbue_element if game != null and game.combos.imbued() else ""
 	if not element.is_empty() and not precise:
 		color = ElementalCombos.ELEMENT_COLORS.get(element, color)
 	if aimed or not element.is_empty():
-		var length := 40.0 if precise else 26.0
-		draw_colored_polygon(PackedVector2Array([Vector2(-length, 0), Vector2(0, -3.2), Vector2(8, 0), Vector2(0, 3.2)]), Color(color, 0.46))
-		draw_line(Vector2(-length * 0.87, 0), Vector2(5, 0), color, 1.65, true)
-		draw_line(Vector2(-length * 0.68, 0), Vector2(5, 0), Color("fff7dc"), 0.85, true)
-	draw_line(Vector2(-10, 0), Vector2(5, 0), Color("593334"), 2.1, true)
-	draw_line(Vector2(-10, 0), Vector2(5, 0), Color("ffdd91"), 0.95, true)
-	draw_colored_polygon(PackedVector2Array([Vector2(9, 0), Vector2(3, -2.6), Vector2(4, 0), Vector2(3, 2.6)]), Color("fffeeb"))
-	for side: int in [-1, 1]:
-		draw_line(Vector2(-12, side * 2.5), Vector2(-9, 0), color, 1.6, true)
-		if precise:
-			draw_line(Vector2(5, 0), Vector2(1, side * 4.5), color, 1.1, true)
+		Pixels.wake(self, Vector2.ZERO, Vector2.RIGHT, _travel, color, "star" if precise else "sky")
+	Pixels.stamp(self, "arrow", Vector2(-1, 0), 1.0)
+	if precise:
+		Pixels.glow(self, Vector2(6, 0), 13, Color(color, 0.89))
+		Pixels.stamp(self, "star", Vector2(6, 0), 0.93)

@@ -2,11 +2,11 @@ extends RefCounted
 
 ## Shared gilded frames. All dimensions are HUD pixels.
 const FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
-const INK := Color("071126")
+const INK := Color("1a0e17")
 const TEXT := UiStyle.TEXT
 const GOLD := UiStyle.GOLD
 const TEAL := UiStyle.TEAL
-const SHADE := Color("060d20d9")
+const SHADE := Color("170d15d9")
 
 ## Owner's HUD kit. WorldArt shares the same texture between every panel.
 static func art(id: String) -> Texture2D:
@@ -52,7 +52,7 @@ static func jewel(item: CanvasItem, at: Vector2, radius: float = 3.0) -> void:
 	item.draw_colored_polygon(PackedVector2Array([a, b, c, d]), Color("624026"))
 	item.draw_polyline(PackedVector2Array([a, b, c, d, a]), GOLD, 0.8)
 	item.draw_colored_polygon(PackedVector2Array([a + Vector2.DOWN, b + Vector2.LEFT, c + Vector2.UP, d + Vector2.RIGHT]), TEAL)
-	item.draw_colored_polygon(PackedVector2Array([at, b + Vector2.LEFT, c + Vector2.UP]), Color("187681"))
+	item.draw_colored_polygon(PackedVector2Array([at, b + Vector2.LEFT, c + Vector2.UP]), Color("986137"))
 
 ## Feather the chapter announcement into the world on both sides.
 static func banner(item: Control) -> void:
@@ -70,25 +70,28 @@ static func banner(item: Control) -> void:
 		item.draw_polyline_colors(PackedVector2Array([center - offset, center, center + offset]), PackedColorArray([Color(GOLD, 0), GOLD, Color(GOLD, 0)]), 1.0)
 		jewel(item, center, 3.5)
 
-## Three slices keep the enamel end caps round at any length. The dark
-## overlay removes only the missing resource; the amber gap follows hits.
+## A narrow, outlined sans stays readable on the glossy resource strips.
+## Leave the book and its longer paragraphs in Alegreya.
+static func counter(item: CanvasItem, at: Vector2, width: float, caption: String, height: int = 9,
+		color: Color = Color.WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	var type := ThemeDB.fallback_font
+	item.draw_string_outline(type, at, caption, align, width, height, 2, INK)
+	item.draw_string(type, at, caption, align, width, height, color)
+
+## The two painted strips contain a top highlight and a dark lower lip.
+## Scale only the fill, keeping the narrow inset and amber trail in place.
 static func meter(item: CanvasItem, rect: Rect2, ratio: float, kind: String, trail := 0.0) -> void:
-	var tube := art(kind + "_bar")
-	var at := rect.position - Vector2(4, 3.5)
+	item.draw_rect(rect.grow(0.9), Color("100912"))
+	item.draw_rect(rect, Color("3c2330"))
+	item.draw_line(rect.position, rect.position + Vector2(rect.size.x, 0), Color("160d19"), 1.0)
+	item.draw_line(rect.end + Vector2(0, 1), rect.end + Vector2(-rect.size.x, 1), Color("815549"), 0.55)
 	var width := rect.size.x
-	var height := rect.size.y + 7.0
-	item.draw_texture_rect_region(tube, Rect2(at, Vector2(10, height)), Rect2(0, 0, 38, 52))
-	item.draw_texture_rect_region(tube, Rect2(at.x + 10, at.y, width - 12, height), Rect2(38, 0, 168, 52))
-	item.draw_texture_rect_region(tube, Rect2(at.x + width - 2, at.y, 10, height), Rect2(206, 0, 38, 52))
-	# Keep the precious metal ends outside the liquid mask.
-	var inside := rect.grow_individual(-2.2, 0, -2.2, 0)
-	var start := clampf(ratio, 0.0, 1.0) * inside.size.x
-	if start < inside.size.x:
-		var rest := Rect2(inside.position.x + start, inside.position.y, inside.size.x - start, inside.size.y)
-		item.draw_rect(rest, Color("180f27f5"))
-		item.draw_line(rest.position, rest.position + Vector2(rest.size.x, 0), Color("502736"), 1.0)
 	if trail > ratio:
-		item.draw_rect(Rect2(inside.position.x + start, inside.position.y, inside.size.x * trail - start, inside.size.y), Color("ffc374"))
-	if ratio > 0 and ratio < 1:
-		var tip := inside.position + Vector2(start, 0)
-		item.draw_line(tip, tip + Vector2(0, inside.size.y), Color("fff7d9bb"), 0.8)
+		item.draw_rect(Rect2(rect.position, Vector2(width * minf(trail, 1), rect.size.y)), Color("ffc374"))
+	if ratio <= 0.0:
+		return
+	rect.size.x = minf(1, ratio) * width
+	item.draw_texture_rect(art(kind + "_fill"), rect, false)
+	item.draw_rect(Rect2(rect.position + Vector2(0, 1), Vector2(rect.size.x, 2)), Color("ffffff3c"))
+	if ratio < 1:
+		item.draw_line(rect.end - Vector2(0, rect.size.y), rect.end, Color("fff7d9bb"), 0.8)

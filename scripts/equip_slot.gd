@@ -42,7 +42,7 @@ func setup(player: PlayerCharacter, slot_id: String) -> void:
 	var rarity := str(definition.get("rarity", "common"))
 	var border: Color = InventoryItemButton.RARITY_COLORS.get(rarity, UiStyle.GOLD) if not item_id.is_empty() else UiStyle.SLOT_EDGE
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := UiStyle.inset(Color("20384c") if state == "hover" else Color("101a2d"), border, 1)
+		var box := UiStyle.inset(Color("50312a") if state == "hover" else Color("261823"), border, 1)
 		if not item_id.is_empty():
 			box.border_width_bottom = 2
 		add_theme_stylebox_override(state, box)
@@ -72,7 +72,7 @@ func _draw() -> void:
 		var font := Trim.FONT
 		var caption: String = "2 руки" if blocked else str(SHORT.get(slot, NAMES.get(slot, slot)))
 		if _silhouette:
-			draw_texture_rect(_silhouette, Rect2(7, 2, 16, 16), false, Color("a5bebc95"))
+			draw_texture_rect(_silhouette, Rect2(7, 2, 16, 16), false, Color("ded1b395"))
 		draw_string(font, Vector2(0, 26), caption, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 9, UiStyle.MUTED)
 		if blocked:
 			draw_line(Vector2(5, 5), SIZE - Vector2(5, 5), Color(0.6, 0.35, 0.3, 0.6), 1.0)

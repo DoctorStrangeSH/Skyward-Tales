@@ -50,7 +50,7 @@ func _ready() -> void:
 		var key := Trim.label(entry[2], 10, UiStyle.TEAL)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		key.add_theme_stylebox_override("normal", UiStyle.inset(Color("0f1024"), Color("52465a"), 0))
+		key.add_theme_stylebox_override("normal", UiStyle.inset(Color("231621"), Color("77503d"), 0))
 		button.add_child(key)
 		key.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		key.offset_left = -14

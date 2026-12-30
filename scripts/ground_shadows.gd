@@ -6,7 +6,7 @@ class_name GroundShadows
 ## drawn here in one node (above the ground, under every object); moving
 ## things carry their own blob (`attach`).
 
-const COLOR := Color(0.08, 0.07, 0.22, 0.5)
+const COLOR := Color(0.08, 0.07, 0.22, 0.44)
 const SUN := Vector2(0.55, 0.22)
 
 static var _blob: GradientTexture2D
@@ -15,8 +15,8 @@ var _spots: Array = []
 ## [texture, foot, scale, origin] — silhouettes laid on the ground by the sun.
 var _casts: Array = []
 ## How a point `h` above the foot is thrown: right and a little down.
-const CAST := Vector2(0.62, 0.2)
-const CAST_COLOR := Color(0.02, 0.03, 0.12, 0.36)
+const CAST := Vector2(0.38, 0.15)
+const CAST_COLOR := Color(0.02, 0.03, 0.12, 0.26)
 
 static func blob() -> Texture2D:
 	if _blob == null:

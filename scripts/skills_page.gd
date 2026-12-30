@@ -35,7 +35,7 @@ func _build_skills() -> void:
 	add_theme_constant_override("separation", 4)
 	# The bar strip.
 	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiStyle.inset(Color("122133"), Color("38515f"), 5))
+	strip.add_theme_stylebox_override("panel", UiStyle.inset(Color("2e1d24"), Color("79533e"), 5))
 	add_child(strip)
 	var strip_row := HBoxContainer.new()
 	strip_row.add_theme_constant_override("separation", 6)
@@ -158,7 +158,7 @@ func _passive_row(passive_id: String, data: Dictionary) -> Control:
 	var active := _player.has_passive(passive_id)
 	var known := _player.knows(passive_id)
 	var row := PanelContainer.new()
-	row.add_theme_stylebox_override("panel", UiStyle.inset(Color("162f3a") if active else UiStyle.SLOT_BG, Color("426e76") if active else Color("374052")))
+	row.add_theme_stylebox_override("panel", UiStyle.inset(Color("412829") if active else UiStyle.SLOT_BG, Color("a46c40") if active else Color("725540")))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 4)
 	row.add_child(line)

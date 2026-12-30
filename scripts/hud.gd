@@ -127,7 +127,7 @@ func _ready() -> void:
 	# Compact layout: vitals top-left, quest tracker under it, minimap
 	# top-right, attacks and spells centred at the bottom.
 	vitals = HudVitals.new()
-	vitals.position = Vector2(6, 6)
+	vitals.position = Vector2(5, 8)
 	root.add_child(vitals)
 	vitals.hero_requested.connect(func() -> void: menu_key_requested.emit(KEY_I))
 	status_label = _make_label("", 9, Color(0.91, 0.94, 0.87))
@@ -165,13 +165,13 @@ func _ready() -> void:
 	_navigation.add_child(buff_bar)
 
 	minimap = preload("res://scripts/world_minimap.gd").new() as WorldMinimap
-	minimap.position = Vector2(634 - WorldMinimap.HUD_SIZE.x, 6)
+	minimap.position = Vector2(636 - WorldMinimap.HUD_SIZE.x, 8)
 	_navigation.add_child(minimap)
 	minimap.open_map_requested.connect(func() -> void: menu_key_requested.emit(KEY_M))
 
 	_book_shade = ColorRect.new()
 	_book_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_book_shade.color = Color("060516bc")
+	_book_shade.color = Color("1a0d13bc")
 	_book_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_book_shade.visible = false
 	root.add_child(_book_shade)
@@ -341,6 +341,26 @@ func _ready() -> void:
 	menu_tabs.tab_requested.connect(func(id: String) -> void: menu_tab_requested.emit(id))
 
 	_build_dialogue(root)
+	# Book layouts share the same 640×360 design grid. Keep them centred
+	# while the world expands above and below it on taller screens.
+	var shift := ((root.size - Vector2(640, 360)) * 0.5).round()
+	for panel: Control in [menu_tabs, inventory_view, journal_view, world_map_view, skills_view, bestiary_view, activities_view, calendar_view, crafting_view, comparison_view, defeat_view, talent_view, fishing_view]:
+		panel.position += shift
+		panel.set_anchors_preset(Control.PRESET_CENTER)
+	root.resized.connect(_fit_viewport.bind(root))
+	_fit_viewport(root)
+
+func _fit_viewport(root: Control) -> void:
+	var view := root.size
+	minimap.position.x = view.x - minimap.size.x - 4
+	minimap.size.y = clampf(roundf(view.y * 0.246), WorldMinimap.HUD_SIZE.y, 114)
+	buff_bar.position = Vector2(view.x - 194, minimap.get_rect().end.y + 4)
+	if streak_label != null:
+		streak_label.position.x = minimap.position.x
+	boss_hud.position.x = roundf((view.x - boss_hud.size.x) / 2)
+	toasts.position.x = roundf((view.x - toasts.size.x) / 2)
+	dialogue_panel.position.x = roundf((view.x - dialogue_panel.size.x) / 2)
+	_fit_dialogue()
 
 const Faces := preload("res://scripts/face_atlas.gd")
 const Trim := preload("res://scripts/hud_trim.gd")
@@ -360,7 +380,7 @@ func _build_dialogue(root: Control) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_panel.add_child(row)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UiStyle.inset(Color("070e21"), UiStyle.GOLD, 2))
+	frame.add_theme_stylebox_override("panel", UiStyle.inset(Color("291b20"), UiStyle.GOLD, 2))
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(frame)
@@ -593,6 +613,7 @@ func update_status(player: PlayerCharacter, quests: QuestManager) -> void:
 	if vitals != null:
 		vitals.set_values(player)
 	if action_bar != null:
+		_suggest_skills(player)
 		action_bar.set_experience(player.level, player.experience, player.experience_to_next, SkillTree.available_points(player) + (1 if game_keystone_due(player) else 0), player.pending_traits())
 	quest_label.text = "◆ " + quests.get_active_summary()
 	quest_tracker.refresh(quests)
@@ -664,6 +685,26 @@ func set_mouse_slots(left: Dictionary, right: Dictionary) -> void:
 		return
 	(action_bar.mouse_slots[0] as HotbarSlot).apply(left)
 	(action_bar.mouse_slots[1] as HotbarSlot).apply(right)
+
+const LESSONS := {
+	"blade": ["shockwave", "war_cry", "blade_wave"],
+	"ranger": ["spirit_wolf", "volley", "blade_wave"],
+	"mystic": ["spirit_wolf", "frostbolt", "crystal_totem"],
+}
+
+func _suggest_skills(player: PlayerCharacter) -> void:
+	var lessons: Array = LESSONS.get(player.calling, [])
+	var next := 0
+	for i in PlayerCharacter.SKILL_SLOT_COUNT:
+		var suggestion := ""
+		if i >= player.skill_slots.size() or str(player.skill_slots[i]).is_empty():
+			while next < lessons.size():
+				var id: String = lessons[next]
+				next += 1
+				if not player.knows(id) and not player.skill_slots.has(id) and player.level < int(CombatSkills.definition(id).get("level", 1)):
+					suggestion = id
+					break
+		(hotbar_slots[i] as HotbarSlot).suggest(suggestion)
 
 func update_hotbar(entries: Array) -> void:
 	for index in mini(entries.size(), hotbar_slots.size()):
@@ -862,7 +903,7 @@ func show_title_card(text: String, duration: float = 3.0) -> void:
 		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	card.position = Vector2(roundf((640 - width) / 2.0), 100)
+	card.position = Vector2(roundf((get_viewport().get_visible_rect().size.x - width) / 2.0), 100)
 	card.size = Vector2(width, 35)
 	var wash := Control.new()
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -872,6 +913,7 @@ func show_title_card(text: String, duration: float = 3.0) -> void:
 	card.add_child(wash)
 	card.modulate.a = 0.0
 	dialogue_panel.get_parent().add_child(card)
+	card.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	var tween := card.create_tween()
 	tween.tween_property(card, "modulate:a", 1.0, 0.6)
 	tween.tween_interval(maxf(0.2, duration - 1.4))
@@ -900,10 +942,11 @@ func set_letterbox(on: bool, time: float = 0.45) -> void:
 			var bar := ColorRect.new()
 			bar.color = Color(0.02, 0.02, 0.04)
 			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			bar.size = Vector2(640, LETTERBOX)
-			bar.position = Vector2(0, -LETTERBOX if top else 360)
+			bar.size = Vector2(get_viewport().get_visible_rect().size.x, LETTERBOX)
+			bar.position = Vector2(0, -LETTERBOX if top else get_viewport().get_visible_rect().size.y)
 			bar.set_meta("top", top)
 			dialogue_panel.get_parent().add_child(bar)
+			bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
 			dialogue_panel.get_parent().move_child(bar, 0)
 			letterbox_bars.append(bar)
 	# The game's own panels step aside while a scene plays.
@@ -914,7 +957,7 @@ func set_letterbox(on: bool, time: float = 0.45) -> void:
 			_letterbox_tween.tween_property(panel, "modulate:a", 0.0 if on else 1.0, time)
 	for bar in letterbox_bars:
 		var top := bool(bar.get_meta("top"))
-		var target := (0.0 if on else -LETTERBOX) if top else (360.0 - LETTERBOX if on else 360.0)
+		var target := (0.0 if on else -LETTERBOX) if top else get_viewport().get_visible_rect().size.y - (LETTERBOX if on else 0.0)
 		if time <= 0.0:
 			bar.position.y = target
 		else:
@@ -932,7 +975,7 @@ func fade_world(alpha: float, time: float = 0.6, color: Color = Color(0.01, 0.01
 	if fade_rect == null or not is_instance_valid(fade_rect):
 		fade_rect = ColorRect.new()
 		fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fade_rect.size = Vector2(640, 360)
+		fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fade_rect.modulate.a = 0.0
 		dialogue_panel.get_parent().add_child(fade_rect)
 		dialogue_panel.get_parent().move_child(fade_rect, 0)
@@ -965,9 +1008,10 @@ func _fit_dialogue() -> void:
 	if not dialogue_panel.visible:
 		return
 	# Text wraps again when a portrait appears. Re-measure after that pass.
-	_conversation.custom_minimum_size.y = minf(270.0, _lines.get_combined_minimum_size().y)
+	var view := get_viewport().get_visible_rect().size
+	_conversation.custom_minimum_size.y = minf(view.y - 90, _lines.get_combined_minimum_size().y)
 	dialogue_panel.reset_size()
-	dialogue_panel.position.y = 352.0 - dialogue_panel.get_combined_minimum_size().y
+	dialogue_panel.position = Vector2(roundf((view.x - dialogue_panel.size.x) / 2), view.y - 8 - dialogue_panel.get_combined_minimum_size().y)
 
 func show_dialogue(speaker: String, message: String) -> void:
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -81,7 +81,7 @@ func _ready() -> void:
 	page.add_child(_book)
 	_book.position = Vector2(199, 1)
 	_book.size = Vector2(397, 314)
-	var sky := MenuTabs.landscape(Rect2(90, 110, 1250, 495), 153, Color("978bb2"))
+	var sky := MenuTabs.landscape(Rect2(90, 110, 1250, 495), 153, Color("cea990"))
 	_book.add_child(sky)
 	sky.size = Vector2(397, 153)
 	sky.draw.connect(_draw_sky.bind(sky))
@@ -113,7 +113,7 @@ func _line(parent: Control, x: int, y: int, w: int, h: int, px: int, tint: Color
 	line.position = Vector2(x, y)
 	line.size = Vector2(w, h)
 	line.add_theme_constant_override("line_spacing", 0)
-	line.add_theme_color_override("font_outline_color", Color("100c22cc"))
+	line.add_theme_color_override("font_outline_color", Color("1b111bcc"))
 	line.add_theme_constant_override("outline_size", 2)
 	return line
 
@@ -124,8 +124,8 @@ func _draw_lines() -> void:
 	Trim.crest(_book, Vector2(198, 309), 37)
 
 func _draw_sky(sky: Control) -> void:
-	sky.draw_rect(Rect2(0, 0, 397, 153), Color("160f2588"))
-	sky.draw_rect(Rect2(146, 0, 251, 153), Color("100e23c9"))
+	sky.draw_rect(Rect2(0, 0, 397, 153), Color("26121f88"))
+	sky.draw_rect(Rect2(146, 0, 251, 153), Color("291a21c9"))
 	var at := Vector2(76, 72)
 	for r in [53, 59, 62]:
 		sky.draw_arc(at, r, 0, TAU, 96, Color("fbd99d94"), 0.7, true)

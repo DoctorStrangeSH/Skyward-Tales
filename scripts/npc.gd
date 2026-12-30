@@ -41,9 +41,14 @@ func _ready() -> void:
 	add_to_group("interactables")
 	var sheet := "res://assets/sprites/npcs/%s.png" % npc_id
 	var look := look_id if not look_id.is_empty() else npc_id
+	if OUTFIT.RESIDENTS.has(npc_id) and not DIRECTIONAL_SPRITE_SCRIPT.has_chibi(look):
+		# Veira has no legacy sprite. Give the painted outfit a directional base.
+		look = "librarian"
 	if not look.is_empty() and DIRECTIONAL_SPRITE_SCRIPT.has_chibi(look):
 		visual = DIRECTIONAL_SPRITE_SCRIPT.new() as DirectionalSprite
-		visual.configure_chibi(look, 9.0)
+		visual.configure_chibi(look, 9.0, 0.84 if look == "scout" else 1.0)
+		if look == "scout":
+			marker_height = 40.0
 		visual.set_direction_vector(Vector2.DOWN)
 		visual.set_moving(false)
 		add_child(visual)
@@ -61,7 +66,11 @@ func _ready() -> void:
 		_traveller = OUTFIT.new()
 		add_child(_traveller)
 		_traveller.setup_traveller(self)
-	_shadow = GroundShadows.attach(self, 14.0)
+	elif visual != null and OUTFIT.RESIDENTS.has(npc_id):
+		_traveller = OUTFIT.new()
+		add_child(_traveller)
+		_traveller.setup(self, OUTFIT.RESIDENTS[npc_id], false)
+	_shadow = GroundShadows.attach(self, 17.0, -0.5)
 	queue_redraw()
 
 func interact() -> void:
@@ -251,9 +260,9 @@ func _draw_bubble() -> void:
 	var fade := clampf(bubble_time / 0.4, 0.0, 1.0)
 	var gold := Color(UiStyle.GOLD, fade)
 	_speech.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / zoom)
-	_speech.draw_rect(box.grow(2), Color(0.03, 0.04, 0.10, 0.5 * fade))
+	_speech.draw_rect(box.grow(2), Color("140c14", 0.5 * fade))
 	_speech.draw_rect(box.grow(1), gold)
-	_speech.draw_rect(box, Color(0.06, 0.10, 0.17, 0.95 * fade))
+	_speech.draw_rect(box, Color(UiStyle.SLOT_BG, 0.95 * fade))
 	_speech.draw_colored_polygon(pointer, gold)
 	_speech.draw_multiline_string(SPEECH_FONT, box.position + Vector2(6, 3 + SPEECH_FONT.get_ascent(11)), bubble_text, HORIZONTAL_ALIGNMENT_CENTER, width - 12.0, 11, -1, Color(UiStyle.TEXT, fade))
 	_speech.draw_set_transform(Vector2.ZERO)

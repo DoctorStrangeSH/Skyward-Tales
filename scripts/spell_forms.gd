@@ -11,6 +11,7 @@ class_name SpellForms
 ## damage, reactions (by the base spell of the element), gear procs and
 ## the hero's target for the crew.
 
+const Pixels := preload("res://scripts/combat_pixels.gd")
 const WORLD_LAYER := 4
 const BASE_SPELL := {"fire": "fireball", "ice": "frostbolt", "lightning": "chain_lightning"}
 
@@ -77,34 +78,47 @@ static func fire_wave(game: SkywardGame, spell: Dictionary, direction: Vector2, 
 	return struck
 
 static func _wave_visual(game: SkywardGame, origin: Vector2, direction: Vector2, radius: float, half: float) -> void:
-	var fan := Node2D.new()
+	var fan := FireSweep.new()
 	fan.z_index = 30
+	fan.add_to_group("region_actor")
+	fan.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	fan.aim = direction
+	fan.radius = radius
+	fan.half = half
 	game.add_child(fan)
 	fan.global_position = origin
-	var colors := [Color(1.0, 0.9, 0.45, 0.85), Color(1.0, 0.55, 0.2, 0.7), Color(0.85, 0.25, 0.15, 0.55)]
-	for ring in 3:
-		var poly := Polygon2D.new()
-		var inner := radius * (0.18 + 0.27 * ring)
-		var outer := radius * (0.42 + 0.29 * ring)
-		var points := PackedVector2Array()
-		var steps := 10
-		for i in steps + 1:
-			points.append(direction.rotated(-half + 2.0 * half * i / steps) * outer)
-		for i in range(steps, -1, -1):
-			points.append(direction.rotated(-half + 2.0 * half * i / steps) * inner)
-		poly.polygon = points
-		poly.color = colors[ring]
-		poly.scale = Vector2(0.3, 0.3)
-		fan.add_child(poly)
-		var tween := poly.create_tween()
-		tween.tween_interval(0.04 * ring)
-		tween.tween_property(poly, "scale", Vector2.ONE, 0.18)
-		tween.parallel().tween_property(poly, "modulate:a", 0.0, 0.45).set_delay(0.12)
-	for i in 5:
-		var at := origin + direction.rotated(-half + 2.0 * half * i / 4.0) * radius * 0.8
-		Vfx.burst(game, at, Vfx.SPELL_COLORS["fireball"], 8, 50.0, 0.4)
-	var cleanup := game.get_tree().create_timer(0.6)
-	cleanup.timeout.connect(fan.queue_free)
+
+class FireSweep extends Node2D:
+	const FIRE := preload("res://assets/world_hd/vfx/fireball.png")
+	var aim := Vector2.RIGHT
+	var radius := 0.0
+	var half := 0.0
+	var age := 0.0
+
+	func _process(delta: float) -> void:
+		age += delta
+		if age >= 0.6:
+			queue_free()
+		else:
+			queue_redraw()
+
+	func _draw() -> void:
+		var count := maxi(5, roundi(radius * 2.0 * half / 11))
+		for i in count:
+			var t := maxf(0.0, age - 0.04 * (i % 3))
+			if t <= 0.0:
+				continue
+			var light := 1.0 - smoothstep(0.17, 0.52, t)
+			var ray := aim.rotated(half * ((i + 0.5) * 2.0 / count - 1.0))
+			var step := 1.0 - pow(1.0 - minf(1.0, t * 3.8), 2)
+			var reach := radius * lerpf(0.21, 0.93 + 0.07 * sin(i * 5.2), step)
+			var at := ray * reach + Vector2.UP * t * 16.0
+			var length := minf(reach, 28 + 7 * cos(i * 3.7 + t * 8))
+			Pixels.glow(self, at, 33.0, Color("ff7326", light * 0.85))
+			Pixels.stamp(self, "ember", at + Vector2.UP * (i % 5 + t * 24), 0.7, light)
+			draw_set_transform(at, ray.angle() + 0.12 * sin(i + t * 12.0))
+			draw_texture_rect(Pixels.effect(FIRE), Rect2(-length * 0.79, -length * 0.24, length, length * 0.48), false, Color(Color.WHITE, light))
+			draw_set_transform(Vector2.ZERO)
 
 # --- Ледяная стена ------------------------------------------------------
 
@@ -165,21 +179,19 @@ class IceWall extends Node2D:
 		rect.size = Vector2(size, size)
 		shape.shape = rect
 		body.add_child(shape)
-		var look := Polygon2D.new()
-		var h := size * 0.5
-		look.polygon = PackedVector2Array([Vector2(-h, h), Vector2(-h, -h + 3), Vector2(-h + 3, -h - 4), Vector2(h - 3, -h - 2), Vector2(h, -h + 2), Vector2(h, h)])
-		look.color = Color(0.62, 0.86, 1.0, 0.92)
-		body.add_child(look)
-		var shine := Polygon2D.new()
-		shine.polygon = PackedVector2Array([Vector2(-h + 2, h - 2), Vector2(-h + 2, -h + 3), Vector2(-h + 4, -h - 1), Vector2(-h + 4, h - 2)])
-		shine.color = Color(0.95, 1.0, 1.0, 0.95)
-		body.add_child(shine)
-		var edge := Line2D.new()
-		edge.points = look.polygon
-		edge.closed = true
-		edge.width = 1.0
-		edge.default_color = Color(0.25, 0.5, 0.85)
-		body.add_child(edge)
+		# Three faceted shards form one block. Their foot and the centre
+		# of the collision shape stay paired as the wall rises.
+		for i in range(-1, 2):
+			var shard := Sprite2D.new()
+			shard.texture = preload("res://assets/world_hd/props/echo_crystal.png")
+			shard.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			var height := size * (1.42 if i == 0 else 0.86) * (1.0 + 0.1 * sin(block_offsets.size() * 5.1 + i))
+			shard.scale = Vector2.ONE * (height / shard.texture.get_height())
+			shard.rotation = i * 0.35
+			shard.flip_h = i < 0
+			shard.modulate = Color("d9ffff") if i != 0 else Color.WHITE
+			shard.position = Vector2(i * size * 0.34, size * 0.4 - height * 0.5)
+			body.add_child(shard)
 		body.scale = Vector2(1, 0.2)
 		add_child(body)
 		body.create_tween().tween_property(body, "scale", Vector2.ONE, 0.15)
@@ -244,27 +256,17 @@ class LightningOrb extends Node2D:
 
 	func _ready() -> void:
 		z_index = 30
-		var glow := Polygon2D.new()
-		glow.polygon = _circle(9.0)
-		glow.color = Color(0.55, 0.4, 1.0, 0.35)
-		add_child(glow)
-		var core := Polygon2D.new()
-		core.polygon = _circle(5.0)
-		core.color = Color(0.85, 0.75, 1.0)
-		add_child(core)
-		var heart := Polygon2D.new()
-		heart.polygon = _circle(2.5)
-		heart.color = Color.WHITE
-		add_child(heart)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
-	static func _circle(r: float) -> PackedVector2Array:
-		var points := PackedVector2Array()
-		for i in 12:
-			points.append(Vector2.RIGHT.rotated(TAU * i / 12.0) * r)
-		return points
+	func _draw() -> void:
+		Pixels.wake(self, Vector2.ZERO, velocity.normalized(), _t * velocity.length(), Color("ce89ff"), "spark")
+		draw_set_transform(Vector2.ZERO, _t * 3.0)
+		var seal := Pixels.effect(preload("res://assets/world_hd/vfx/arcane_sphere.png"))
+		draw_texture_rect(seal, Rect2(-9, -9, 18, 18), false)
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
+		queue_redraw()
 		lifetime -= delta
 		global_position += velocity * delta
 		scale = Vector2.ONE * (1.0 + 0.12 * sin(_t * 18.0))
@@ -297,17 +299,4 @@ class LightningOrb extends Node2D:
 		return count
 
 	func _flash(to_point: Vector2) -> void:
-		var line := Line2D.new()
-		line.width = 1.5
-		line.default_color = Color(0.9, 0.85, 1.0)
-		line.z_index = 31
-		var from_point := global_position
-		var points := PackedVector2Array([from_point])
-		for i in range(1, 4):
-			points.append(from_point.lerp(to_point, i / 4.0) + Vector2(randf_range(-4, 4), randf_range(-4, 4)))
-		points.append(to_point)
-		line.points = points
-		game.add_child(line)
-		var tween := line.create_tween()
-		tween.tween_property(line, "modulate:a", 0.0, 0.18)
-		tween.tween_callback(line.queue_free)
+		Pixels.flash(game, global_position, to_point + Vector2.UP * 9)
