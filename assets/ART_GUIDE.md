@@ -1,5 +1,11 @@
 # Skyward Tales — Art Guide
 
+## Creature portraits and combat poses
+
+Eleven original AI-generated RGBA sprite sheets in `bestiary/` each contain four creatures in four poses. The columns show the resting pose, stride, anticipation and attack. Source paintings face left. The runtime mirrors them, applies continuous motion and generates separate mipmaps for each trimmed pose. Preserve the transparent space for horns, wings and trails.
+
+The row order and pixel bounds are in `scripts/beast_atlas.gd`. Adjust `REGIONS` when replacing a painting. The bounds are measured in source pixels from the top left. Match the planted feet to the origin and use the resting silhouette for all four poses' scale. Verify in combat and in the field guide at both camera zoom levels.
+
 ## Hero equipment and icons
 
 The painted UI atlases are original AI-generated game art. Keep the 3 × 2 portrait order in `ui/callings.png` aligned with `Calling.IDS`. The two rows match the two hero appearances. Both 5 × 5 icon sheets use row-major indices in `scripts/ui_atlas.gd`. Keep the older icon files in place for small world props and data-driven item IDs.
