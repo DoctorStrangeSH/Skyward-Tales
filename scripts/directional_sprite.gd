@@ -18,12 +18,15 @@ var _base_texture: Texture2D
 var _action_time_left: float = 0.0
 var _action_duration: float = 0.0
 var _action_frames: int = 0
+var _weapon_motion := ""
 var _base_frames: int = 4
 
 ## Chibi characters (assets/sprites/chibi, built by tools/art/chibi.py): named
 ## animations with their own frame counts, an idle loop when standing still.
 const CHIBI_DIR := "res://assets/sprites/chibi/"
 const OLD_CHIBI_SCALE := 1.3
+const Travellers := preload("res://scripts/traveller_attire.gd")
+var attire: Travellers
 static var _chibi_manifest: Dictionary = {}
 var chibi_id: String = ""
 var chibi_anims: Dictionary = {}
@@ -66,8 +69,18 @@ func configure_chibi(id: String, fps: float = 10.0, visual_scale: float = 1.0) -
 	var cell: Array = entry.get("cell", [64, 64])
 	offset = Vector2(0.0, float(cell[1]) * 0.5 - float(entry.get("feet", cell[1])))
 	_showing_idle = start == "idle"
-	_show_idle(true)
+	_show_idle(not is_moving)
 	return true
+
+## Use the same outfit for the selection preview and the in-world hero.
+func set_calling(id: String) -> void:
+	if not chibi_id in ["hero_f", "hero_m"]:
+		return
+	if attire == null:
+		attire = Travellers.new()
+		add_child(attire)
+	attire.fit(id, chibi_id == "hero_f")
+	_apply_frame()
 
 func has_anim(anim: String) -> bool:
 	return chibi_anims.has(anim)
@@ -76,7 +89,13 @@ func has_anim(anim: String) -> bool:
 func play_named(anim: String, duration: float) -> bool:
 	if not chibi_anims.has(anim):
 		return false
-	play_action(_chibi_path(anim), duration, int(chibi_anims[anim]))
+	# The painted melee atlases include a sword. For other gear use the
+	# unarmed lunge or cycle all eight directions, then animate the held item.
+	var motion := ""
+	if attire != null and attire.weapon != "sword" and anim in ["charge", "slash1", "slash2", "spin"]:
+		motion = anim
+		anim = "idle" if anim == "spin" else "cast"
+	play_action(_chibi_path(anim), duration, int(chibi_anims[anim]), motion)
 	return true
 
 func _show_idle(idle: bool) -> void:
@@ -94,10 +113,11 @@ func _show_idle(idle: bool) -> void:
 	animation_frame = 0
 	_apply_frame()
 
-## Atlas textures are shared between all sprites that use the same file.
-static var _texture_cache: Dictionary = {}
+## Keep this actor's loops alive while switching sheets. ResourceLoader
+## shares the same texture with other actors using that file.
+var _texture_cache: Dictionary = {}
 
-static func _get_texture(texture_path: String) -> Texture2D:
+func _get_texture(texture_path: String) -> Texture2D:
 	if _texture_cache.has(texture_path):
 		return _texture_cache[texture_path]
 	# Imported resource: works in the editor and in exported builds.
@@ -112,6 +132,7 @@ static func _get_texture(texture_path: String) -> Texture2D:
 	return loaded
 
 func configure(texture_path: String, frames: int = 4, directions: int = 8, visual_scale: float = 1.0, fps: float = 8.0) -> void:
+	_action_time_left = 0.0
 	texture = _get_texture(texture_path)
 	frames_per_direction = maxi(1, frames)
 	direction_count = maxi(1, directions)
@@ -153,7 +174,7 @@ func set_moving(value: bool) -> void:
 
 ## Plays a one-shot action sheet over the walk cycle. frames < 0 means the
 ## same frame count as the current sheet.
-func play_action(texture_path: String, duration: float, frames: int = -1) -> void:
+func play_action(texture_path: String, duration: float, frames: int = -1, motion: String = "") -> void:
 	var action := _get_texture(texture_path)
 	if action == null:
 		return
@@ -161,6 +182,7 @@ func play_action(texture_path: String, duration: float, frames: int = -1) -> voi
 		_base_texture = texture
 		_base_frames = hframes
 	_action_frames = frames if frames > 0 else _base_frames
+	_weapon_motion = motion
 	hframes = _action_frames
 	texture = action
 	_action_duration = maxf(0.01, duration)
@@ -174,6 +196,7 @@ func stop_action() -> void:
 	_action_time_left = 0.0
 	texture = _base_texture
 	hframes = _base_frames
+	_show_idle(not is_moving)
 	_apply_frame()
 
 func is_playing_action() -> bool:
@@ -181,10 +204,10 @@ func is_playing_action() -> bool:
 
 func _process(delta: float) -> void:
 	if _action_time_left > 0.0:
+		if _action_time_left <= delta:
+			stop_action()
+			return
 		_action_time_left -= delta
-		if _action_time_left <= 0.0:
-			texture = _base_texture
-			hframes = _base_frames
 		_apply_frame()
 		return
 	var animating := is_moving or _showing_idle
@@ -198,8 +221,16 @@ func _process(delta: float) -> void:
 		_apply_frame()
 
 func _apply_frame() -> void:
+	var action := ""
+	var step := animation_frame
 	if _action_time_left > 0.0:
 		var progress := 1.0 - _action_time_left / _action_duration
-		frame = direction_index * _action_frames + mini(_action_frames - 1, int(progress * _action_frames))
-		return
-	frame = direction_index * frames_per_direction + animation_frame
+		step = mini(_action_frames - 1, int(progress * _action_frames))
+		var row := (direction_index + step) % 8 if _weapon_motion == "spin" else direction_index
+		frame = row * _action_frames + step
+		if attire != null:
+			action = texture.resource_path.get_file().get_basename()
+	else:
+		frame = direction_index * frames_per_direction + animation_frame
+	if attire != null:
+		attire.pose(direction_index, step, is_moving, action, _weapon_motion if not action.is_empty() else "")

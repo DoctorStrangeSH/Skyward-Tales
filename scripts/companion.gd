@@ -53,8 +53,8 @@ var _hurt_flash: float = 0.0
 var _heal_acc: float = 0.0
 
 func _ready() -> void:
-	super._ready()
 	is_companion = true
+	super._ready()
 	add_to_group("companions")
 	# Not a floating-prompt target: E with nothing else nearby talks to her.
 	remove_from_group("interactables")
@@ -188,6 +188,8 @@ func _cooldown(base: float) -> float:
 	return base * cooldown_mult
 
 func throw_vial(enemy: Node2D) -> void:
+	if _traveller != null:
+		_traveller.fire(enemy.global_position - global_position)
 	if role == "hunter":
 		_shoot_arrow(enemy)
 		return
@@ -319,7 +321,7 @@ func _draw() -> void:
 	if health >= max_health and down_left <= 0.0:
 		return
 	var width := 22.0
-	var origin := Vector2(-width / 2.0, -34)
+	var origin := Vector2(-width / 2.0, -marker_height + 2.0)
 	draw_rect(Rect2(origin - Vector2(1, 1), Vector2(width + 2, 4)), Color(0, 0, 0, 0.7))
 	var share := float(health) / float(maxi(1, max_health))
 	draw_rect(Rect2(origin, Vector2(width * share, 2)), Color(0.45, 0.9, 0.5) if down_left <= 0.0 else Color(0.5, 0.5, 0.55))

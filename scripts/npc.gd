@@ -5,6 +5,7 @@ signal interacted(source: Node2D)
 
 const DIRECTIONAL_SPRITE_SCRIPT := preload("res://scripts/directional_sprite.gd")
 const SPEECH_FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
+const OUTFIT := preload("res://scripts/npc_appearance.gd")
 
 @export var display_name: String = "Путник"
 @export var outfit_color: Color = Color(0.53, 0.36, 0.66)
@@ -34,6 +35,7 @@ var _needs_route := false
 var _shadow: Sprite2D
 var _life_clock: float = 0.0
 var _idle_moving: bool = false
+var _traveller: OUTFIT
 
 func _ready() -> void:
 	add_to_group("interactables")
@@ -53,6 +55,12 @@ func _ready() -> void:
 		visual.set_moving(true)  # gentle idle breathing
 		_idle_moving = true
 		add_child(visual)
+	# In town Mira and Toren already wear their work outfits via NpcWander.
+	# Keep their faces when they join, and dress Raina at the port as well.
+	if visual != null and (is_companion or npc_id == "captain_raina"):
+		_traveller = OUTFIT.new()
+		add_child(_traveller)
+		_traveller.setup_traveller(self)
 	_shadow = GroundShadows.attach(self, 14.0)
 	queue_redraw()
 
@@ -160,6 +168,8 @@ func set_marker(kind: String) -> void:
 
 func _process(delta: float) -> void:
 	_life_clock += delta
+	if _traveller != null:
+		_traveller.tick(delta, true)
 	if not marker.is_empty():
 		_marker_time += delta
 		queue_redraw()

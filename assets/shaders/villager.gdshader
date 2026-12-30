@@ -38,6 +38,15 @@ void fragment() {
 	if (coat != 0 && p.y > 0.40) {
 		float fabric = smoothstep(0.40, 0.48, p.y);
 		vec3 dye = coat == 1 ? pixel.grb * vec3(0.84, 0.86, 0.99) : pixel.rbg * vec3(1.0, 0.84, 0.88);
+		if (coat == 3) {
+			// Toren wears dark pine among copper buckles and brown bracers.
+			// Restrict the dye to the apron and keep both forearms warm.
+			float edge = abs(p.x - 0.5);
+			fabric *= 1.0 - smoothstep(0.19, 0.27, edge);
+			fabric *= 1.0 - smoothstep(0.79, 0.83, p.y);
+			fabric *= 1.0 - smoothstep(0.65, 0.86, pixel.r);
+			dye = pixel.grr * vec3(0.48, 0.70, 0.52);
+		}
 		pixel.rgb = mix(pixel.rgb, dye, fabric);
 	}
 	COLOR = pixel * light;

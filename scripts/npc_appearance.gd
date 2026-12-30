@@ -14,6 +14,30 @@ var _breath := 0.0
 var _turn := 0.0
 static var _figures: Dictionary = {}
 const OUTFIT := preload("res://assets/shaders/villager.gdshader")
+const PARTY := {
+	"cartographer": {"sprite": "red_cloak", "height": 33},
+	"hunter": {"sprite": "blacksmith", "coat": "pine", "height": 36},
+	"captain_raina": {"sprite": "guard", "height": 36},
+}
+const BOW := preload("res://assets/world_hd/travellers/longbow.png")
+const VIAL := preload("res://assets/icons/mana_potion.png")
+var _travelling := false
+var _recoil := 0.0
+var _aim := Vector2.RIGHT
+
+func setup_traveller(actor: WorldNpc) -> void:
+	if not PARTY.has(actor.npc_id):
+		return
+	setup(actor, PARTY[actor.npc_id], false)
+	_travelling = true
+	texture_filter = TEXTURE_FILTER_LINEAR
+
+func fire(toward: Vector2) -> void:
+	_aim = toward.normalized()
+	_recoil = 1.0
+	if not is_zero_approx(_aim.x):
+		_turn = signf(_aim.x)
+	queue_redraw()
 
 func setup(actor: WorldNpc, job: Dictionary, watch: bool) -> void:
 	npc = actor
@@ -66,7 +90,8 @@ func _dress(job: Dictionary) -> void:
 	_outfit.set_shader_parameter("cell", cell)
 	_outfit.set_shader_parameter("foot", Vector2(0.5, 0.5) - base.offset / cell)
 	_outfit.set_shader_parameter("size", figure.get_size() * height / figure.get_height())
-	_outfit.set_shader_parameter("coat", ["", "pine", "rust"].find(job.get("coat", "")))
+	var coat := ["", "pine", "rust"].find(job.get("coat", ""))
+	_outfit.set_shader_parameter("coat", 3 if key == "blacksmith" and coat == 1 else coat)
 	base.scale = Vector2.ONE
 	base.material = _outfit
 	_breath = float(posmod(hash(npc.npc_id), 100)) * 0.06
@@ -74,18 +99,21 @@ func _dress(job: Dictionary) -> void:
 
 func _animate(delta: float) -> void:
 	var direction := npc.visual.direction_index
-	if direction in [1, 2, 3]:
-		_turn = 1.0
-	elif direction in [5, 6, 7]:
-		_turn = -1.0
+	if _recoil <= 0.0:
+		if direction in [1, 2, 3]:
+			_turn = 1.0
+		elif direction in [5, 6, 7]:
+			_turn = -1.0
 	_breath += delta * 2.7
-	var walking := npc.is_walking() and not npc.attending
-	_stride = _stride + npc.walk_speed * delta * 0.27 if walking else 0.0
+	var walking := npc.visual.is_moving if _travelling else npc.is_walking() and not npc.attending
+	_stride = _stride + npc.walk_speed * delta * (0.39 if _travelling else 0.27) if walking else 0.0
 	_outfit.set_shader_parameter("look", _turn)
 	_outfit.set_shader_parameter("stride", sin(_stride))
 	_outfit.set_shader_parameter("breath", sin(_breath))
 
 func tick(delta: float, on_shift: bool) -> void:
+	if npc == null:
+		return
 	visible = not npc.asleep
 	if not visible:
 		return
@@ -93,6 +121,46 @@ func tick(delta: float, on_shift: bool) -> void:
 		_animate(delta)
 	if _item != null:
 		_present_item(delta, on_shift)
+	if _travelling:
+		_recoil = maxf(0.0, _recoil - delta * 3.2)
+		modulate = npc.visual.modulate
+		queue_redraw()
+
+func _draw() -> void:
+	if not _travelling:
+		return
+	var side := -1.0 if _turn < 0.0 else 1.0
+	var hand := Vector2(side * 6.5, -12.0 + sin(_breath) * 0.35 + sin(_stride) * 1.2)
+	var lift := smoothstep(0.0, 0.7, _recoil)
+	hand += Vector2(side * 1.3, -4.5) * lift
+	var angle := atan2(_aim.y, absf(_aim.x))
+	match npc.npc_id:
+		"cartographer":
+			# The flask leaves her hand and stays gone until the throw ends.
+			if not npc.visual.is_playing_action():
+				draw_set_transform(hand, -0.23 * side)
+				draw_texture_rect(VIAL, Rect2(-4, -6, 8, 8), false)
+		"hunter":
+			hand.x += 3 * side * lift
+			draw_set_transform(hand, side * lerpf(0.62, angle, lift), Vector2(side, 1))
+			draw_texture_rect(BOW, Rect2(-13, -12, -22, 22), false)
+		"captain_raina":
+			# Brass-and-blue pistol. Kick the muzzle up and flash on firing.
+			draw_set_transform(hand, side * lerpf(0.75, angle - _recoil * 0.25, lift), Vector2(side, 1))
+			draw_arc(Vector2(2, 0), 1.4, 0, PI, 7, Color("ffbb57"), 0.5)
+			draw_line(Vector2(-1, 2), Vector2(0, -1), Color("43252b"), 2.6)
+			draw_rect(Rect2(-1, -3, 10, 3.4), Color("231828"))
+			draw_rect(Rect2(-0.5, -2.5, 9, 1.9), Color("5b5883"))
+			draw_rect(Rect2(2, -2.5, 6, 0.5), Color("adcbf7"))
+			draw_rect(Rect2(-0.5, -1.5, 7, 1.3), Color("945630"))
+			draw_rect(Rect2(7, -3, 1.5, 3.2), Color("c58435"))
+			draw_rect(Rect2(7, -2.6, 1.5, 0.7), Color("ffdf80"))
+			draw_line(Vector2(0.4, -1.5), Vector2(-1.0, -4.1), Color("ffc062"), 0.7)
+			draw_circle(Vector2(1, -1.4), 1.3, Color("e4a349"))
+			draw_circle(Vector2(1, -1.4), 0.8, Color("59ceff"))
+			if _recoil > 0.58:
+				draw_circle(Vector2(10, -1), 5.0 * _recoil, Color(0.30, 0.68, 1.0, 0.35))
+				draw_circle(Vector2(10, -1), 2.6 * _recoil, Color("fff7ec"))
 
 ## A book or product in hand while working. The watch carries a moving torch.
 func _present_item(delta: float, on_shift: bool) -> void:
