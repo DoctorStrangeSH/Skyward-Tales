@@ -118,9 +118,10 @@ func _run() -> void:
 		var bent: Vector2 = wolf._shape_chase(Vector2.LEFT, 0.016)
 		if bent.is_equal_approx(Vector2.LEFT) or bent.dot(Vector2.LEFT) < 0.5:
 			return _fail("a pack wolf comes at an angle, but still forward")
-		sides[wolf.pincer_side()] = true
-	if sides.size() != 2:
-		return _fail("the pack takes both sides")
+		var side: int = wolf.pincer_side()
+		sides[side] = int(sides.get(side, 0)) + 1
+	if sides.get(-1, 0) != 3 or sides.get(1, 0) != 3:
+		return _fail("a pack of six must split evenly between the two flanks")
 	for wolf in pack:
 		wolf.free()
 
