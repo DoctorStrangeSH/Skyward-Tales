@@ -232,6 +232,22 @@ func _draw() -> void:
 	draw_rect(Rect2(-4, -9, 8, 8), Color(0.84, 0.65, 0.48))
 	draw_rect(Rect2(-5, -11, 10, 4), Color(0.77, 0.78, 0.80))
 
+## Return a box relative to the speaker, in HUD coordinates. Test the
+## whole line against the map, including when only its last word overlaps.
+static func speech_box(at: Vector2, view: Vector2, size: Vector2, above: float, zoom: float) -> Rect2:
+	var left := clampf(at.x - size.x * 0.5, 5.0, view.x - size.x - 5.0)
+	var top := at.y - above * zoom - size.y
+	var map_left := view.x - WorldMinimap.HUD_SIZE.x - 8.0
+	var map_bottom := WorldMinimap.HUD_SIZE.y + 12.0
+	var touches_map := left + size.x > map_left and top < map_bottom
+	if top < 60.0 or touches_map:
+		# Prefer the side facing away from the map, then fit below it.
+		var gap := 14.0 * zoom + 6.0
+		left = at.x - gap - size.x if at.x > view.x * 0.5 else at.x + gap
+		var minimum := map_bottom if left + size.x > map_left else 66.0
+		top = maxf(at.y - 18.0 * zoom - size.y * 0.5, minimum)
+	return Rect2(Vector2(left, top) - at, size)
+
 func _draw_bubble() -> void:
 	if bubble_text.is_empty():
 		return
@@ -245,18 +261,16 @@ func _draw_bubble() -> void:
 	var width := minf(155.0, ceilf(SPEECH_FONT.get_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 12.0)
 	var height := SPEECH_FONT.get_multiline_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, width - 12.0, 11).y + 6.0
 	var above := maxf(marker_height + (18.0 if not marker.is_empty() else 3.0), 54.0 if attending else 44.0)
-	var box := Rect2(-width * 0.5, -above * zoom - height, width, height)
-	var pointer := PackedVector2Array([Vector2(-4, box.end.y), Vector2(4, box.end.y), Vector2(0, box.end.y + 5)])
-	if canvas.origin.y + box.position.y < 60.0:
-		var side := -1.0 if canvas.origin.x < view.x * 0.5 else 1.0
-		if minf(canvas.origin.x, view.x - canvas.origin.x) < width + 36:
-			side *= -1.0
-		var edge := side * (14.0 * zoom + 6)
-		var y := maxf(-18.0 * zoom, 66.0 + height * 0.5 - canvas.origin.y)
-		box.position = Vector2(edge if side > 0 else edge - width, y - height * 0.5)
+	var box := speech_box(canvas.origin, view, Vector2(width, height), above, zoom)
+	var pointer: PackedVector2Array
+	if box.end.x <= 0 or box.position.x >= 0:
+		var side := 1.0 if box.position.x >= 0 else -1.0
+		var edge := box.position.x if side > 0 else box.end.x
+		var y := clampf(-18.0 * zoom, box.position.y + 5.0, box.end.y - 5.0)
 		pointer = PackedVector2Array([Vector2(edge, y - 4), Vector2(edge, y + 4), Vector2(edge - side * 5, y)])
 	else:
-		box.position.x = clampf(canvas.origin.x - width * 0.5, 5, view.x - width - 5) - canvas.origin.x
+		var x := clampf(0.0, box.position.x + 5, box.end.x - 5)
+		pointer = PackedVector2Array([Vector2(x - 4, box.end.y), Vector2(x + 4, box.end.y), Vector2(x, box.end.y + 5)])
 	var fade := clampf(bubble_time / 0.4, 0.0, 1.0)
 	var gold := Color(UiStyle.GOLD, fade)
 	_speech.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / zoom)

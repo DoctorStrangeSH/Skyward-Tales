@@ -195,8 +195,10 @@ func _apply_camera_limits() -> void:
 	# Keep the visible world rectangle in sync with all four camera distances.
 	var zoom := game.camera_zoom()
 	camera.zoom = Vector2(zoom, zoom)
-	# Put the hero slightly above centre to keep the near shore visible.
-	camera.position.y = 20.0 if game.current_region == "greenreach" and zoom <= 1.0 else 0.0
+	# Keep the cart roof inside a short window. Use extra height to show
+	# more of the springs without shifting the hero towards the action bar.
+	var lead := clampf(game.get_viewport_rect().size.y * 0.5 - 175.0, 0.0, 20.0)
+	camera.position.y = lead if game.current_region == "greenreach" and zoom <= 1.0 else 0.0
 	var size: Vector2 = game.world.map_size()
 	# On floating islands the camera may look past the rim into the sky.
 	var view := 110 if game.world.has_method("has_apron") and game.world.has_apron() else 0

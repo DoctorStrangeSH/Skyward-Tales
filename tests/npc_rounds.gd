@@ -76,6 +76,14 @@ func _rounds(life: VillageLife) -> bool:
 	return true
 
 func _run() -> void:
+	for view in [Vector2(640, 360), Vector2(640, 464), Vector2(854, 360)]:
+		var chart := Rect2(Vector2(view.x - WorldMinimap.HUD_SIZE.x - 4, 8), WorldMinimap.HUD_SIZE)
+		for foot in [Vector2(466, 122), Vector2(view.x - 36, 76), Vector2(15, 110)]:
+			for zoom in [1.0, 1.5]:
+				var bubble := WorldNpc.speech_box(foot, view, Vector2(126, 26), 44.0, zoom)
+				bubble.position += foot
+				if chart.intersects(bubble.grow(2)) or not Rect2(Vector2.ZERO, view).encloses(bubble):
+					return _fail("map or viewport clips a villager's line")
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.autosave_enabled = false
