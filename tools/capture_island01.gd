@@ -24,6 +24,7 @@ func _run() -> void:
 	game.day_night.time = 0.5
 	if game.story.active:
 		game.story.skip()
+	game.player.open_calling("blade")
 	game.player.set_physics_process(false)
 	game.hud.set_letterbox(false)
 	game.quests.start_quest("main_prologue")

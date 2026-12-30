@@ -1,5 +1,11 @@
 # Skyward Tales — Art Guide
 
+## Hero equipment and icons
+
+The painted UI atlases are original AI-generated game art. Keep the 3 × 2 portrait order in `ui/callings.png` aligned with `Calling.IDS`. The two rows match the two hero appearances. Both 5 × 5 icon sheets use row-major indices in `scripts/ui_atlas.gd`. Keep the older icon files in place for small world props and data-driven item IDs.
+
+The outfits use `world_hd/travellers/mantles.svg`, three weapon sprites from the supplied art collection and `shaders/traveller.gdshader`. Check alignment in all eight directions when changing the base animation or the grip points.
+
 ## One approved style
 
 The owner's floating forest-island reference is the fixed master: detailed
