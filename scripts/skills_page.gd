@@ -6,6 +6,9 @@ class_name SkillsPage
 ## (or onto the bar at the bottom of the screen), passives on the right.
 ## Double click a card — into the first free slot; drag a slot out — clear it.
 
+const Trim := preload("res://scripts/hud_trim.gd")
+
+signal talents_requested
 signal assign_requested(slot_index: int, skill_id: String)
 signal detail_changed(text: String)
 
@@ -40,8 +43,8 @@ func _build_skills() -> void:
 	var caption := VBoxContainer.new()
 	caption.add_theme_constant_override("separation", 0)
 	caption.custom_minimum_size = Vector2(180, 0)
-	caption.add_child(UiStyle.label("ПАНЕЛЬ НАВЫКОВ", 10, UiStyle.TITLE))
-	caption.add_child(UiStyle.label("Перетащите навык в ячейку 1–4", 8, UiStyle.MUTED))
+	caption.add_child(UiStyle.heading("Панель навыков", 13))
+	caption.add_child(Trim.label("Перетащите навык в ячейку 1–4", 10, UiStyle.MUTED))
 	strip_row.add_child(caption)
 	for index in PlayerCharacter.SKILL_SLOT_COUNT:
 		var slot := SkillBarSlot.new()
@@ -57,7 +60,16 @@ func _build_skills() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strip_row.add_child(spacer)
-	strip_row.add_child(UiStyle.label("Дерево талантов — T", 8, UiStyle.MUTED))
+	var talents := Button.new()
+	talents.text = "Дерево талантов  [T]"
+	talents.custom_minimum_size = Vector2(122, 22)
+	talents.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	talents.focus_mode = Control.FOCUS_NONE
+	talents.add_theme_font_override("font", Trim.FONT)
+	talents.add_theme_font_size_override("font_size", 11)
+	UiStyle.small_toggle(talents)
+	talents.pressed.connect(func() -> void: talents_requested.emit())
+	strip_row.add_child(talents)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -67,7 +79,7 @@ func _build_skills() -> void:
 	left.custom_minimum_size = Vector2(365, 0)
 	left.add_theme_constant_override("separation", 2)
 	row.add_child(left)
-	left.add_child(UiStyle.section("Активные навыки"))
+	left.add_child(UiStyle.heading("Активные навыки", 12))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(365, 190)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -79,14 +91,29 @@ func _build_skills() -> void:
 	grid.add_theme_constant_override("h_separation", 3)
 	grid.add_theme_constant_override("v_separation", 3)
 	scroll.add_child(grid)
+	# Keep the current loadout in slot order, then ready abilities, then
+	# lessons. A new archer should see their snare without scrolling.
 	var actives := CombatSkills.actives()
+	var available: Array[SkillCard] = []
+	var lessons: Array[SkillCard] = []
 	for skill_id in actives:
-		grid.add_child(_active_card(str(skill_id), actives[skill_id]))
+		var card := _active_card(str(skill_id), actives[skill_id])
+		if _player.skill_slots.has(skill_id):
+			continue
+		if card.locked.is_empty():
+			available.append(card)
+		else:
+			lessons.append(card)
+	for id in _player.skill_slots:
+		if skill_rows.has(id) and skill_rows[id].get_parent() == null:
+			grid.add_child(skill_rows[id])
+	for card in available + lessons:
+		grid.add_child(card)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 2)
 	row.add_child(right)
-	right.add_child(UiStyle.section("Пассивные — у наставников" if _player.skills_need_learning else "Пассивные — с уровнем"))
+	right.add_child(UiStyle.heading("Пассивные · у наставников" if _player.skills_need_learning else "Пассивные · с уровнем", 12))
 	var passive_scroll := ScrollContainer.new()
 	passive_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	passive_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -108,7 +135,14 @@ func _active_card(skill_id: String, data: Dictionary) -> Control:
 		var teacher := Trainers.teacher_of(skill_id)
 		reason = ("Учит: " + teacher) if not teacher.is_empty() else "Придёт с пробуждением магии"
 	var card := SkillCard.new()
-	card.setup(skill_id, data, reason, _player.skill_slots.has(skill_id))
+	var stats := data.duplicate()
+	if CombatSkills.is_spell(skill_id) and _skills != null:
+		var spell: Dictionary = _skills.game.spell_definitions.get(skill_id, {})
+		stats["mana"] = int(spell.get("mana_cost", 0))
+		stats["cooldown"] = float(spell.get("cooldown", 0.25)) * _player.get_cooldown_multiplier()
+	else:
+		stats["cooldown"] = float(stats.get("cooldown", 0.0)) * _player.get_skill_cooldown_multiplier()
+	card.setup(skill_id, stats, reason, _player.skill_slots.has(skill_id))
 	card.double_clicked.connect(func(id: String) -> void:
 		var target := _player.skill_slots.find("")
 		if target < 0:
@@ -133,16 +167,16 @@ func _passive_row(passive_id: String, data: Dictionary) -> Control:
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
-	var state := "✓" if active else "ур. %d" % int(data.get("level", 1))
+	var state := "изучено" if active else "ур. %d" % int(data.get("level", 1))
 	if not known and not active:
 		var teacher := Trainers.teacher_of(passive_id)
 		state = "учит: %s · %s" % [teacher.get_slice(",", 0), state]
 		row.mouse_entered.connect(func() -> void:
 			_set_detail("%s — %s  ·  Учит: %s" % [data.get("name", passive_id), data.get("description", ""), teacher]))
-	var title := UiStyle.label("%s  %s" % [str(data.get("name", passive_id)), state], 8, UiStyle.TEAL if active else UiStyle.MUTED)
+	var title := Trim.label("%s  ·  %s" % [str(data.get("name", passive_id)), state], 10, UiStyle.TEAL if active else UiStyle.MUTED)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(title)
-	var description := UiStyle.label(str(data.get("description", "")), 7, Color(0.75, 0.78, 0.85))
+	var description := Trim.label(str(data.get("description", "")), 10, UiStyle.MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size = Vector2(170, 0)
 	text.add_child(description)

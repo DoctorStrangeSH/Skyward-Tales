@@ -70,14 +70,18 @@ func configure(player: PlayerCharacter, id: String, fallback_names: Dictionary, 
 	expand_icon = false
 	var icon_id: String = str(definition.get("icon", item_id))
 	if ResourceLoader.exists("res://assets/icons/%s.png" % icon_id):
-		icon = WorldArt.texture("icons/%s.png" % icon_id)
+		icon = UiStyle.Atlas.icon("icons/%s.png" % icon_id)
+	else:
+		icon = WorldArt.texture("ui/hud/bag.png")
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_use else Control.CURSOR_DRAG
 	UiStyle.fit_icon(self, 26)
 	_apply_style()
 
 func _apply_style() -> void:
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var tint := Color("162338").lerp(rarity_color, 0.05)
-		var box := UiStyle.inset(tint if state != "hover" else tint.lightened(0.15), rarity_color, 2)
+		var tint := Color("0d1f39").lerp(rarity_color, 0.08)
+		var edge := UiStyle.SLOT_EDGE.lerp(rarity_color, 0.8)
+		var box := UiStyle.inset(tint if state != "hover" else tint.lightened(0.13), edge if state != "hover" else UiStyle.TITLE, 2)
 		box.set_border_width_all(2 if state == "hover" or quest_item else 1)
 		if quest_item:
 			box.bg_color = box.bg_color.lerp(Color(0.35, 0.27, 0.06), 0.45)
@@ -107,11 +111,11 @@ func _draw() -> void:
 		var star := PackedVector2Array([Vector2(size.x - 8, 2), Vector2(size.x - 5, 5), Vector2(size.x - 8, 8), Vector2(size.x - 11, 5)])
 		draw_colored_polygon(star, QUEST_COLOR)
 	if equipped:
-		draw_rect(Rect2(Vector2(2, 2), Vector2(6, 6)), Color(0.5, 1.0, 0.5))
+		draw_polyline(PackedVector2Array([Vector2(3, 5), Vector2(5, 7), Vector2(9, 3)]), UiStyle.TEAL, 1.5, true)
 	# The player's marks: a gold star — kept, a grey cross — junk.
 	var mark := _player.item_mark(item_id) if _player != null else ""
 	if mark == "fav":
-		draw_string(UiFont.font(), Vector2(2, size.y - 3), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, UiFont.px(9), Color(1.0, 0.85, 0.3))
+		draw_texture_rect(WorldArt.texture("ui/hud/experience.png"), Rect2(1, size.y - 12, 12, 12), false)
 	elif mark == "junk":
 		draw_line(Vector2(3, size.y - 9), Vector2(9, size.y - 3), Color(0.75, 0.75, 0.8), 1.5)
 		draw_line(Vector2(9, size.y - 9), Vector2(3, size.y - 3), Color(0.75, 0.75, 0.8), 1.5)

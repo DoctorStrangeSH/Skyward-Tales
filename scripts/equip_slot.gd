@@ -8,10 +8,11 @@ signal equip_requested(item_id: String, slot: String)
 signal unequip_requested(slot: String)
 signal hovered(slot: String)
 
+const Trim := preload("res://scripts/hud_trim.gd")
 const SIZE := Vector2(30, 30)
 ## Short captions that fit an empty slot.
 const SHORT := {"blade": "Меч", "offhand": "Щит", "armor": "Латы", "cloak": "Плащ", "amulet": "Шея", "earrings": "Уши",
-	"ring1": "Кол.", "ring2": "Кол.", "relic": "Рел.", "weapon": "Меч"}
+	"ring1": "Кольцо", "ring2": "Кольцо", "relic": "Рел.", "weapon": "Меч"}
 const NAMES := {"blade": "Оружие", "offhand": "Щит", "armor": "Броня", "cloak": "Плащ", "amulet": "Амулет", "earrings": "Серьги",
 	"ring1": "Кольцо", "ring2": "Кольцо", "relic": "Реликвия", "weapon": "Оружие"}
 const SILHOUETTES := {
@@ -46,9 +47,10 @@ func setup(player: PlayerCharacter, slot_id: String) -> void:
 			box.border_width_bottom = 2
 		add_theme_stylebox_override(state, box)
 	var icon_id := str(definition.get("icon", item_id))
-	icon = WorldArt.texture("icons/%s.png" % icon_id) if not item_id.is_empty() and ResourceLoader.exists("res://assets/icons/%s.png" % icon_id) else null
+	icon = UiStyle.Atlas.icon("icons/%s.png" % icon_id) if not item_id.is_empty() and ResourceLoader.exists("res://assets/icons/%s.png" % icon_id) else null
 	UiStyle.fit_icon(self, 24)
 	disabled = item_id.is_empty()
+	mouse_default_cursor_shape = Control.CURSOR_ARROW if disabled else Control.CURSOR_POINTING_HAND
 	if disabled and SILHOUETTES.has(slot):
 		_silhouette = WorldArt.texture("icons/%s.png" % SILHOUETTES[slot])
 	tooltip_text = "%s: %s" % [NAMES.get(slot, slot), player.get_item_name(item_id) if not item_id.is_empty() else ("занята двуручным оружием" if blocked else "пусто — перетащите сюда предмет")]
@@ -66,11 +68,11 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 func _draw() -> void:
 	# An empty slot names itself inside the frame.
 	if item_id.is_empty():
-		var font := UiFont.font()
+		var font := Trim.FONT
 		var caption: String = "2 руки" if blocked else str(SHORT.get(slot, NAMES.get(slot, slot)))
 		if _silhouette:
 			draw_texture_rect(_silhouette, Rect2(7, 2, 16, 16), false, Color("a5bebc95"))
-		draw_string(font, Vector2(0, 26), caption, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, UiFont.px(9), UiStyle.MUTED)
+		draw_string(font, Vector2(0, 26), caption, HORIZONTAL_ALIGNMENT_CENTER, SIZE.x, 9, UiStyle.MUTED)
 		if blocked:
 			draw_line(Vector2(5, 5), SIZE - Vector2(5, 5), Color(0.6, 0.35, 0.3, 0.6), 1.0)
 	if _accepting:

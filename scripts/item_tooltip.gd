@@ -10,7 +10,8 @@ const RARITY_NAMES := {"common": "Обычный", "uncommon": "Необычны
 const TYPE_NAMES := {"blade": "Оружие", "offhand": "Щит · левая рука", "armor": "Броня", "cloak": "Плащ", "amulet": "Амулет",
 	"earrings": "Серьги", "ring": "Кольцо", "relic": "Реликвия"}
 const KIND_NAMES := {"sword": "меч", "dagger": "кинжал", "spear": "копьё", "hammer": "молот", "staff": "посох", "bow": "лук"}
-const WIDTH := 210.0
+const Trim := preload("res://scripts/hud_trim.gd")
+const WIDTH := 216.0
 const UP := Color(0.55, 1.0, 0.55)
 const DOWN := Color(1.0, 0.5, 0.45)
 const STAT := Color(0.72, 0.93, 1.0)
@@ -69,7 +70,7 @@ static func make(player: PlayerCharacter, item_id: String, hint: String = "") ->
 	var definition := player.get_item_definition(item_id)
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.055, 0.06, 0.97)
+	style.bg_color = Color("09152bf9")
 	var rarity := str(definition.get("rarity", ""))
 	var accent: Color = InventoryItemButton.RARITY_COLORS.get(rarity, Color(0.6, 0.5, 0.4))
 	if player.is_quest_item(item_id):
@@ -148,12 +149,9 @@ static func _effects() -> Dictionary:
 	return _effect_texts
 
 static func _line(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", UiFont.px(font_size))
-	label.add_theme_color_override("font_color", color)
+	var label := Trim.label(text, font_size + 2, color)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	label.add_theme_constant_override("outline_size", 2)
+	label.add_theme_constant_override("outline_size", 1)
 	return label
 
 static func _wrapped(text: String, color: Color) -> Label:

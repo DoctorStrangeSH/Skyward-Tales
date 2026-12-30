@@ -2,11 +2,11 @@ extends RefCounted
 
 ## Shared gilded frames. All dimensions are HUD pixels.
 const FONT := preload("res://assets/fonts/Alegreya-Medium.ttf")
-const INK := Color("0d1020")
+const INK := Color("071126")
 const TEXT := UiStyle.TEXT
 const GOLD := UiStyle.GOLD
 const TEAL := UiStyle.TEAL
-const SHADE := Color("070812d6")
+const SHADE := Color("060d20d9")
 
 ## Owner's HUD kit. WorldArt shares the same texture between every panel.
 static func art(id: String) -> Texture2D:
@@ -26,26 +26,24 @@ static func label(text: String, size: int, color: Color) -> Label:
 	result.add_theme_font_size_override("font_size", size)
 	return result
 
-## Preserve the curls of the square inventory frame on a wide HUD panel.
-## Sample the straight edge beside the sapphire to avoid stretching the gem.
+## Chamfered metal edge, with the largest contrast on the lit top bevel.
 static func frame(item: CanvasItem, rect: Rect2) -> void:
-	const CORNER := 10.0
-	if minf(rect.size.x, rect.size.y) <= CORNER * 2:
+	if minf(rect.size.x, rect.size.y) <= 12:
 		return
-	var edge := art("inventory_slot")
-	var a := rect.position
-	var b := rect.end - Vector2.ONE * CORNER
-	var span := b - a - Vector2.ONE * CORNER
-	item.draw_rect(Rect2(a + Vector2(2, 3), rect.size - Vector2(4, 3)), SHADE)
-	item.draw_texture_rect_region(edge, Rect2(a + Vector2.ONE * CORNER, span), Rect2(30, 30, 40, 40))
-	item.draw_texture_rect_region(edge, Rect2(a.x, a.y, CORNER, CORNER), Rect2(0, 8, 32, 32))
-	item.draw_texture_rect_region(edge, Rect2(b.x, a.y, CORNER, CORNER), Rect2(67, 8, 32, 32))
-	item.draw_texture_rect_region(edge, Rect2(a.x, b.y, CORNER, CORNER), Rect2(0, 68, 32, 32))
-	item.draw_texture_rect_region(edge, Rect2(b.x, b.y, CORNER, CORNER), Rect2(67, 68, 32, 32))
-	item.draw_texture_rect_region(edge, Rect2(a.x + CORNER, a.y, span.x, CORNER), Rect2(25, 8, 4, 32))
-	item.draw_texture_rect_region(edge, Rect2(a.x + CORNER, b.y, span.x, CORNER), Rect2(40, 68, 20, 32))
-	item.draw_texture_rect_region(edge, Rect2(a.x, a.y + CORNER, CORNER, span.y), Rect2(0, 40, 32, 20))
-	item.draw_texture_rect_region(edge, Rect2(b.x, a.y + CORNER, CORNER, span.y), Rect2(67, 40, 32, 20))
+	var a := rect.position + Vector2.ONE
+	var b := rect.end - Vector2.ONE
+	var rim := PackedVector2Array([
+		a + Vector2(4, 0), Vector2(b.x - 4, a.y), Vector2(b.x, a.y + 4), b - Vector2(0, 4),
+		b - Vector2(4, 0), Vector2(a.x + 4, b.y), Vector2(a.x, b.y - 4), a + Vector2(0, 4), a + Vector2(4, 0)])
+	var top := Color("18335a")
+	var bottom := Color("070e21")
+	item.draw_polygon(rim.slice(0, 8), PackedColorArray([top, top, top, bottom, bottom, bottom, bottom, top]))
+	item.draw_polyline(rim, INK, 3.0, true)
+	var shadow := Color("956039")
+	var light := Color("ffe8a6")
+	item.draw_polyline_colors(rim, PackedColorArray([light, GOLD, light, shadow, GOLD, shadow, GOLD, GOLD, light]), 1.0, true)
+	for x in [a.x, b.x]:
+		jewel(item, Vector2(x, rect.get_center().y), 2.5)
 
 static func jewel(item: CanvasItem, at: Vector2, radius: float = 3.0) -> void:
 	var a := at - Vector2(0, radius)

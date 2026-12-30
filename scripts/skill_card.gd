@@ -6,6 +6,8 @@ class_name SkillCard
 
 signal double_clicked(skill_id: String)
 
+const Trim := preload("res://scripts/hud_trim.gd")
+
 var skill_id: String = ""
 var locked: String = ""
 var _icon_path: String = ""
@@ -31,22 +33,23 @@ func setup(id: String, data: Dictionary, lock_reason: String, on_bar: bool) -> v
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(text)
-	text.add_child(UiStyle.label(str(data.get("name", id)), 9, UiStyle.TEXT if locked.is_empty() else UiStyle.MUTED))
+	text.add_child(Trim.label(str(data.get("name", id)), 11, UiStyle.TEXT if locked.is_empty() else UiStyle.MUTED))
 	var info := ""
 	if locked.begins_with("Учит"):
 		# The full location remains in the details on hover.
 		info = locked.get_slice(",", 0)
 	elif not locked.is_empty():
 		info = ("откроется на ур. " + locked.trim_prefix("Ур. ")) if locked.begins_with("Ур.") else (locked if locked.begins_with("Придёт") else locked.to_lower())
-	elif CombatSkills.is_spell(id):
-		info = "заклинание"
 	else:
-		info = "откат %s с" % str(data.get("cooldown", 0))
+		var cooldown := float(data.get("cooldown", 0.0))
+		info = "перезарядка %s с" % str(snappedf(cooldown, 0.01)).trim_suffix(".0").replace(".", ",")
+		if is_zero_approx(cooldown):
+			info = "заклинание"
 		if int(data.get("mana", 0)) > 0:
-			info += " · %d MP" % int(data.get("mana", 0))
+			info += " · %d маны" % int(data.get("mana", 0))
 	if _on_bar:
 		info += " · на панели"
-	var status := UiStyle.label(info, 7, UiStyle.TEAL if _on_bar else UiStyle.MUTED)
+	var status := Trim.label(info, 10, UiStyle.TEAL if _on_bar else UiStyle.MUTED)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(status)
 	mouse_entered.connect(func() -> void:

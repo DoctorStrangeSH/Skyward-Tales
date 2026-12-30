@@ -127,6 +127,7 @@ func _ready() -> void:
 	vitals = HudVitals.new()
 	vitals.position = Vector2(6, 6)
 	root.add_child(vitals)
+	vitals.hero_requested.connect(func() -> void: menu_key_requested.emit(KEY_I))
 	status_label = _make_label("", 9, Color(0.91, 0.94, 0.87))
 	status_label.visible = false
 	root.add_child(status_label)
@@ -212,6 +213,10 @@ func _ready() -> void:
 	hotbar = action_bar
 	hotbar_slots = action_bar.slots
 	action_bar.skill_dropped.connect(func(index: int, skill_id: String) -> void: hero_assign_requested.emit(index, skill_id))
+	action_bar.skills_requested.connect(func() -> void:
+		menu_key_requested.emit(KEY_I)
+		if inventory_open:
+			inventory_view.show_tab("skills"))
 	action_bar.menu_requested.connect(func(keycode: int) -> void: menu_key_requested.emit(keycode))
 
 	# message_label keeps the latest message (used by code and tests); the
@@ -254,6 +259,8 @@ func _ready() -> void:
 		show_message({"fav": "★ Избранное: «%s» не продаётся.", "junk": "✕ Хлам: «%s» уйдёт торговцу одной кнопкой.", "": "Метка с «%s» снята."}[mark] % inventory_player.get_item_name(id), 2.5))
 	inventory_view.compare_requested.connect(func(id: String) -> void: _show_equipment_comparison(inventory_player, id))
 	inventory_view.unequip_requested.connect(func(slot: String) -> void: inventory_unequip_requested.emit(slot))
+	inventory_view.close_requested.connect(func() -> void: menu_key_requested.emit(KEY_I))
+	inventory_view.talents_requested.connect(func() -> void: menu_key_requested.emit(KEY_T))
 	inventory_view.craft_requested.connect(func() -> void: handcraft_requested.emit())
 	inventory_view.assign_requested.connect(func(index: int, skill_id: String) -> void: hero_assign_requested.emit(index, skill_id))
 	inventory_view.compare_cleared.connect(func() -> void:
@@ -562,7 +569,7 @@ func update_status(player: PlayerCharacter, quests: QuestManager) -> void:
 	if vitals != null:
 		vitals.set_values(player)
 	if action_bar != null:
-		action_bar.set_experience(player.level, player.experience, player.experience_to_next, SkillTree.available_points(player) + (1 if game_keystone_due(player) else 0))
+		action_bar.set_experience(player.level, player.experience, player.experience_to_next, SkillTree.available_points(player) + (1 if game_keystone_due(player) else 0), player.pending_traits())
 	quest_label.text = "◆ " + quests.get_active_summary()
 	quest_tracker.refresh(quests)
 	var effects: Array[String] = []
@@ -748,7 +755,9 @@ func _set_speaker(speaker: String) -> void:
 
 func _set_portrait(rel_path: String) -> void:
 	var portrait: Texture2D = null
-	if rel_path.begins_with("sprites/portraits/"):
+	if rel_path.get_file().get_basename() in ["hero_m", "hero_f", "hero_f_8dir_walk", "hero_8dir_walk"] and vitals.portrait != null:
+		portrait = vitals.portrait
+	elif rel_path.begins_with("sprites/portraits/"):
 		portrait = Faces.get_face(rel_path.get_file().get_basename())
 	elif not rel_path.is_empty():
 		var sheet := WorldArt.texture(rel_path)
@@ -758,7 +767,7 @@ func _set_portrait(rel_path: String) -> void:
 			atlas.region = Rect2(4, 0, 24, 24)
 			portrait = atlas
 	dialogue_portrait.texture = portrait
-	dialogue_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if portrait != null and portrait.get_width() > 78 else CanvasItem.TEXTURE_FILTER_NEAREST
+	dialogue_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if portrait != null and portrait.get_width() > 78 else CanvasItem.TEXTURE_FILTER_NEAREST
 	dialogue_portrait.get_parent().visible = portrait != null
 
 ## One line of a story scene (StoryScene); E continues.

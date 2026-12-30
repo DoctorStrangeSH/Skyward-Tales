@@ -15,6 +15,7 @@ var _hover := false
 var _dragging := false
 
 func _init() -> void:
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_entered.connect(func() -> void:
@@ -53,5 +54,5 @@ func _draw() -> void:
 	UiStyle.draw_slot(self, Rect2(Vector2.ZERO, SIZE), _hover)
 	var path := CombatSkills.icon_path(skill_id) if not skill_id.is_empty() else ""
 	if not path.is_empty() and ResourceLoader.exists("res://assets/" + path):
-		draw_texture_rect(WorldArt.texture(path), Rect2(Vector2(5, 5), Vector2(20, 20)), false)
+		draw_texture_rect(UiStyle.Atlas.icon(path), Rect2(Vector2(5, 5), Vector2(20, 20)), false)
 	UiStyle.draw_key(self, Vector2(2, 8), str(slot_index + 1))

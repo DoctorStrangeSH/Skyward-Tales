@@ -8,7 +8,9 @@ const Trim := preload("res://scripts/hud_trim.gd")
 signal skill_dropped(slot_index: int, skill_id: String)
 ## Use the same input routes as keyboard controls, including Tab recall.
 signal menu_requested(keycode: int)
+signal skills_requested
 
+const HOTKEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_SPACE, KEY_Q, KEY_R]
 const SHORTCUTS := {
 	"hero": "equipment", "journal": "quests", "map": "map",
 	"talents": "experience", "craft": "anvil", "bestiary": "bestiary",
@@ -26,8 +28,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var padding := StyleBoxEmpty.new()
-	padding.set_content_margin_all(5)
-	padding.content_margin_top = 6
+	padding.set_content_margin_all(4)
+	padding.content_margin_top = 5
 	padding.content_margin_left = 9
 	padding.content_margin_right = 9
 	add_theme_stylebox_override("panel", padding)
@@ -48,13 +50,24 @@ func _ready() -> void:
 		row.add_child(slot)
 		mouse_slots.append(slot)
 	_divider(row)
-	for index in 7:
+	for index in HOTKEYS.size():
 		if index == 4 or index == 5:
 			_divider(row)
 		var slot := HotbarSlot.new()
 		if index < 4:
 			slot.skill_index = index
 			slot.skill_dropped.connect(func(i: int, id: String) -> void: skill_dropped.emit(i, id))
+		# Route the click through the normal key handler for the same cost,
+		# cooldown and restrictions (dialogue, crafting, pausing).
+		var hotkey: int = HOTKEYS[index]
+		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not get_tree().paused:
+				slot.accept_event()
+				if slot.empty_skill:
+					skills_requested.emit()
+				else:
+					menu_requested.emit(hotkey))
 		row.add_child(slot)
 		slots.append(slot)
 	_divider(row)
@@ -83,21 +96,33 @@ func _ready() -> void:
 	column.add_child(xp_row)
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
-	xp_bar.custom_minimum_size = Vector2(0, 3)
+	xp_bar.custom_minimum_size = Vector2(0, 4)
 	xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	xp_bar.max_value = 1.0
 	xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color("373851")
+	back.bg_color = Color("243860")
+	back.border_width_bottom = 1
+	back.border_color = Color("4a6081")
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Trim.TEAL
 	fill.border_color = Color("ccfff0")
 	fill.border_width_top = 1
 	xp_bar.add_theme_stylebox_override("background", back)
 	xp_bar.add_theme_stylebox_override("fill", fill)
+	xp_bar.draw.connect(func() -> void:
+		for i in range(1, 10):
+			xp_bar.draw_rect(Rect2(round(xp_bar.size.x * i / 10.0), 0, 1, 4), Color("0d1a3294")))
 	xp_row.add_child(xp_bar)
 	xp_label = Trim.label("", 9, Trim.TEAL)
+	xp_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	xp_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	xp_label.tooltip_text = "Таланты и черты героя  [T]"
+	xp_label.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			xp_label.accept_event()
+			menu_requested.emit(KEY_T))
 	xp_row.add_child(xp_label)
 
 func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Button:
@@ -112,13 +137,13 @@ func _button(art_id: String, extent: Vector2, caption: String, key: int) -> Butt
 		var picture := Rect2(Vector2.ZERO, extent)
 		var large := key == KEY_TAB
 		if large:
-			picture = Rect2(2, 0, 20, 20)
+			picture = Rect2(3, 1, 18, 18)
 		button.draw_texture_rect(Trim.art(art_id), picture, false)
 		if large:
 			HotbarSlot.draw_key(button, "Tab", Trim.GOLD))
 	for state in ["normal", "hover", "pressed"]:
-		var tint := Color("1e182f") if state == "normal" else Color("20414b")
-		var box := UiStyle.inset(tint, Color("7d5f44") if state == "normal" else Trim.GOLD, 0)
+		var tint := Color("12213c") if state == "normal" else Color("165066")
+		var box := UiStyle.inset(tint, UiStyle.SLOT_EDGE if state == "normal" else Trim.TEAL, 0)
 		box.set_corner_radius_all(2)
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -130,7 +155,7 @@ func _draw() -> void:
 
 func _divider(row: HBoxContainer) -> void:
 	var line := ColorRect.new()
-	line.color = Color("806548")
+	line.color = Color("997949")
 	line.custom_minimum_size = Vector2(1, 20)
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,12 +166,17 @@ func _divider(row: HBoxContainer) -> void:
 	pad.add_child(line)
 	row.add_child(pad)
 
-func set_experience(_level: int, current: int, needed: int, unspent: int = 0) -> void:
+func set_experience(_level: int, current: int, needed: int, unspent: int = 0, traits: int = 0) -> void:
 	xp_bar.value = clampf(float(current) / maxf(1.0, float(needed)), 0.0, 1.0)
 	# Unspent skill points stay in sight (the first-hour bot that never opened
 	# the tree died twenty times at the Guardian; a player could too).
-	xp_label.text = "Опыт %d/%d%s" % [current, needed, ("  · очков: %d (T)" % unspent) if unspent > 0 else ""]
-	xp_label.add_theme_color_override("font_color", Trim.GOLD if unspent > 0 else Trim.TEAL)
+	var text := "Опыт %d/%d" % [current, needed]
+	if unspent > 0:
+		text += "  ·  очков %d" % unspent
+	if traits > 0:
+		text += "  ·  Выбор черты" if traits == 1 else "  ·  Новые черты ×%d" % traits
+	xp_label.text = text + ("  [T]" if unspent + traits > 0 else "")
+	xp_label.add_theme_color_override("font_color", Trim.GOLD if unspent + traits > 0 else Trim.TEAL)
 	xp_bar.tooltip_text = "Опыт до следующего уровня"
 
 ## Keep the bar centred at the bottom whatever its width.

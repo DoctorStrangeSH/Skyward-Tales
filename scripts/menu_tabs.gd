@@ -8,6 +8,7 @@ class_name MenuTabs
 
 signal tab_requested(tab_id: String)
 
+const Trim := preload("res://scripts/hud_trim.gd")
 const TABS := [
 	["hero", "Герой", "I"], ["journal", "Журнал", "J"], ["map", "Карта", "M"], ["talents", "Таланты", "T"],
 	["bestiary", "Бестиарий", "K"], ["activities", "Занятия", "L"], ["calendar", "Календарь", "N"], ["craft", "Ремесло", "B"],
@@ -32,7 +33,8 @@ func _ready() -> void:
 		button.custom_minimum_size = Vector2(64, 19)
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.add_theme_constant_override("h_separation", 2)
-		button.add_theme_font_size_override("font_size", UiFont.px(9))
+		button.add_theme_font_override("font", Trim.FONT)
+		button.add_theme_font_size_override("font_size", 11)
 		button.tooltip_text = "%s — клавиша %s" % [entry[1], entry[2]]
 		UiStyle.small_toggle(button)
 		var tab_id: String = entry[0]
@@ -42,13 +44,13 @@ func _ready() -> void:
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
 			var on: bool = state.contains("pressed")
-			var tint := Color("19434c") if on else (Color("27364e") if state == "hover" else Color("101829"))
-			var box := UiStyle.inset(tint, UiStyle.GOLD if on else Color("545065"), 1)
-			box.content_margin_left = 4
-			box.content_margin_right = 18
+			var tint := Color("11506a") if on else (Color("193556") if state == "hover" else UiStyle.SLOT_BG)
+			var box := UiStyle.inset(tint, UiStyle.GOLD if on else UiStyle.SLOT_EDGE, 1)
+			box.content_margin_left = 3
+			box.content_margin_right = 17
 			box.border_width_bottom = 2 if on else 1
 			button.add_theme_stylebox_override(state, box)
-		var key := UiStyle.label(entry[2], 9, UiStyle.TEAL)
+		var key := Trim.label(entry[2], 10, UiStyle.TEAL)
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		key.add_theme_stylebox_override("normal", UiStyle.inset(Color("0b1321"), Color("36505a"), 0))

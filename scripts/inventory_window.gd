@@ -14,6 +14,8 @@ signal compare_requested(item_id: String)
 signal compare_cleared
 signal unequip_requested(slot: String)
 signal craft_requested
+signal close_requested
+signal talents_requested
 signal assign_requested(slot_index: int, skill_id: String)
 ## A piece dropped on a particular slot (the second ring slot, say).
 signal equip_to_requested(item_id: String, slot: String)
@@ -22,10 +24,12 @@ signal reordered
 signal mark_changed(item_id: String, mark: String)
 
 ## Left of the hero: hands and rings; right: armour, cloak and jewellery.
-const SLOT_POSITIONS := {"blade": Vector2(0, 0), "offhand": Vector2(0, 36), "ring1": Vector2(0, 92), "ring2": Vector2(0, 128),
+const Calling := preload("res://scripts/calling.gd")
+const Trim := preload("res://scripts/hud_trim.gd")
+const SLOT_POSITIONS := {"blade": Vector2(0, 0), "offhand": Vector2(0, 43), "ring1": Vector2(0, 85), "ring2": Vector2(0, 128),
 	"armor": Vector2(172, 0), "cloak": Vector2(172, 32), "amulet": Vector2(172, 64), "earrings": Vector2(172, 96), "relic": Vector2(172, 128)}
 const GRID_COLUMNS := 10
-const HINT := "Перетащите вещь в ячейку снаряжения, чтобы надеть, или в сумку, чтобы снять. Наведите на предмет для сравнения."
+const HINT := "Наведите на предмет для сравнения   ·   Щелчок — надеть или снять   ·   Средняя кнопка — пометить"
 
 var tab: String = "gear"
 var tab_buttons: Dictionary = {}
@@ -48,14 +52,16 @@ var _gold: Label
 var _level: Label
 var _empty_bag: CenterContainer
 var _empty_hint: Label
+var _empty_tip: Label
+var favorites: Button
 ## Category tabs over the bag: all, equipment, consumables, resources.
 var category_tabs: Array = []
 const CATEGORIES := [["Всё", "ui/hud/bag.png"], ["Снаряжение", "icons/iron_sword.png"], ["Расходники", "icons/health_potion.png"], ["Ресурсы", "icons/wood.png"]]
 const MIN_ROWS := 6
 var _portrait: AtlasTexture
 var _portrait_rect: TextureRect
-var _frame := 0
-var _clock := 0.0
+var _sprite: DirectionalSprite
+var _swap: Button
 var _player: PlayerCharacter
 var _skills: CombatSkills
 ## The bag cells in the order shown (for drag reordering).
@@ -67,11 +73,18 @@ func _reorder(item_id: String, before_id: String) -> void:
 	_player.move_in_bag(item_id, before_id, _shown)
 	reordered.emit()
 
+func _draw() -> void:
+	Trim.frame(self, Rect2(Vector2.ZERO, size))
+
 func _ready() -> void:
 	position = Vector2(12, 12)
 	custom_minimum_size = Vector2(616, 334)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", UiStyle.panel(false))
+	var frame := StyleBoxEmpty.new()
+	frame.set_content_margin_all(9)
+	add_theme_stylebox_override("panel", frame)
+	var backdrop := MenuTabs.landscape(Rect2(10, 0, 1650, 930), 0, Color(0.58, 0.75, 1, 0.22))
+	add_child(backdrop)
 	var contents := VBoxContainer.new()
 	contents.add_theme_constant_override("separation", 4)
 	add_child(contents)
@@ -87,7 +100,8 @@ func _ready() -> void:
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(92, 20)
-		button.add_theme_font_size_override("font_size", UiFont.px(10))
+		button.add_theme_font_override("font", Trim.FONT)
+		button.add_theme_font_size_override("font_size", 12)
 		UiStyle.small_toggle(button)
 		var tab_id: String = entry[0]
 		button.pressed.connect(func() -> void: show_tab(tab_id))
@@ -97,22 +111,33 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 	top.add_child(UiStyle.icon("ui/hud/coins.png", 15))
-	_gold = UiStyle.label("", 9, UiStyle.TITLE)
+	_gold = Trim.label("", 11, UiStyle.TITLE)
 	_gold.custom_minimum_size.x = 40
 	top.add_child(_gold)
 	var craft := Button.new()
 	craft.custom_minimum_size.x = 70
 	craft.text = "Ремесло [B]"
-	craft.add_theme_font_size_override("font_size", UiFont.px(9))
+	craft.add_theme_font_override("font", Trim.FONT)
+	craft.add_theme_font_size_override("font_size", 11)
 	craft.focus_mode = Control.FOCUS_NONE
 	UiStyle.small_toggle(craft)
 	craft.pressed.connect(func() -> void: craft_requested.emit())
 	top.add_child(craft)
-	top.add_child(UiStyle.label("  I / C — закрыть", 8, UiStyle.MUTED))
+	var close := Button.new()
+	close.custom_minimum_size.x = 67
+	close.text = "Закрыть"
+	close.tooltip_text = "Закрыть окно героя  [I / C]"
+	close.focus_mode = Control.FOCUS_NONE
+	close.add_theme_font_override("font", Trim.FONT)
+	close.add_theme_font_size_override("font_size", 11)
+	UiStyle.small_toggle(close)
+	close.pressed.connect(func() -> void: close_requested.emit())
+	top.add_child(close)
 	_build_gear_page(contents)
 	skills_view = SkillsPage.new()
 	skills_view.visible = false
 	skills_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	skills_view.talents_requested.connect(func() -> void: talents_requested.emit())
 	skills_view.assign_requested.connect(func(index: int, skill_id: String) -> void: assign_requested.emit(index, skill_id))
 	skills_view.detail_changed.connect(func(text: String) -> void: detail.text = text)
 	contents.add_child(skills_view)
@@ -123,8 +148,8 @@ func _ready() -> void:
 		if _player != null:
 			_player.stats_changed.emit())
 	contents.add_child(party_view)
-	detail = UiStyle.label("", 9, UiStyle.MUTED)
-	detail.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, Color("32364b"), 2))
+	detail = Trim.label("", 11, UiStyle.MUTED)
+	detail.add_theme_stylebox_override("normal", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 1))
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	detail.max_lines_visible = 2
@@ -157,13 +182,26 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	sky.size = Vector2(130, 117)
 	stage.add_child(sky)
 	_portrait_rect = TextureRect.new()
-	_portrait_rect.position = Vector2(49, 8)
-	_portrait_rect.size = Vector2(104, 104)
+	_portrait_rect.position = Vector2(1, 1)
+	_portrait_rect.size = Vector2(130, 117)
 	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	doll.add_child(_portrait_rect)
+	stage.add_child(_portrait_rect)
+	# Toggle between the illustrated calling and the animated field sprite.
+	_swap = Button.new()
+	_swap.toggle_mode = true
+	_swap.focus_mode = Control.FOCUS_NONE
+	_swap.position = Vector2(100, 87)
+	_swap.size = Vector2(28, 28)
+	_swap.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_swap.expand_icon = true
+	_sprite = DirectionalSprite.new()
+	_sprite.visibility_changed.connect(func() -> void: _sprite.set_process(_sprite.is_visible_in_tree()))
+	_swap.add_child(_sprite)
+	_swap.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_swap.toggled.connect(func(_value: bool) -> void: _update_preview())
+	UiStyle.small_toggle(_swap)
+	stage.add_child(_swap)
 	equipment_list = Control.new()
 	equipment_list.size = doll.custom_minimum_size
 	equipment_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,14 +211,16 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	stats_label.size = Vector2(132, 21)
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_label.clip_text = true
+	stats_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stats_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	stage.add_child(stats_label)
-	_level = UiStyle.label("", 9, UiStyle.TEAL)
-	_level.position = Vector2(0, 141)
+	_level = Trim.label("", 11, UiStyle.TEAL)
+	_level.position = Vector2(0, 139)
 	_level.size.x = 132
 	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stage.add_child(_level)
 	var stats := PanelContainer.new()
-	stats.add_theme_stylebox_override("panel", UiStyle.inset(UiStyle.SLOT_BG, Color("343a50"), 5))
+	stats.add_theme_stylebox_override("panel", UiStyle.inset(UiStyle.SLOT_BG, UiStyle.SLOT_EDGE, 5))
 	left.add_child(stats)
 	stats_grid = GridContainer.new()
 	stats_grid.columns = 4
@@ -195,8 +235,8 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 4)
 	right.add_child(controls)
-	bag_caption = UiStyle.label("СУМКА", 9, UiStyle.TITLE)
-	bag_caption.custom_minimum_size = Vector2(120, 0)
+	bag_caption = Trim.label("Сумка", 12, UiStyle.TITLE)
+	bag_caption.custom_minimum_size = Vector2(108, 0)
 	bag_caption.clip_text = true
 	controls.add_child(bag_caption)
 	for index in CATEGORIES.size():
@@ -210,7 +250,8 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 			tab_button.icon = WorldArt.texture(icon_path)
 		tab_button.expand_icon = false
 		UiStyle.fit_icon(tab_button, 14)
-		tab_button.add_theme_font_size_override("font_size", UiFont.px(8))
+		tab_button.add_theme_font_override("font", Trim.FONT)
+		tab_button.add_theme_font_size_override("font_size", 11)
 		tab_button.add_theme_constant_override("h_separation", 2)
 		UiStyle.small_toggle(tab_button)
 		var category_index: int = index
@@ -219,6 +260,17 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 			filter_selected.emit(category_index))
 		controls.add_child(tab_button)
 		category_tabs.append(tab_button)
+	favorites = Button.new()
+	favorites.toggle_mode = true
+	favorites.focus_mode = Control.FOCUS_NONE
+	favorites.custom_minimum_size = Vector2(21, 20)
+	favorites.tooltip_text = "Только избранное · средняя кнопка мыши ставит метку"
+	favorites.icon = Trim.art("experience")
+	favorites.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStyle.fit_icon(favorites, 15)
+	UiStyle.small_toggle(favorites)
+	favorites.toggled.connect(func(_on: bool) -> void: filter_selected.emit(filter_button.selected))
+	controls.add_child(favorites)
 	var grow := Control.new()
 	grow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(grow)
@@ -236,7 +288,12 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	controls.add_child(filter_button)
 	sort_button = OptionButton.new()
 	sort_button.custom_minimum_size = Vector2(76, 20)
-	sort_button.add_theme_font_size_override("font_size", UiFont.px(9))
+	sort_button.add_theme_font_override("font", Trim.FONT)
+	sort_button.add_theme_font_size_override("font_size", 11)
+	UiStyle.small_toggle(sort_button)
+	for state in ["normal", "hover", "pressed"]:
+		var style := sort_button.get_theme_stylebox(state)
+		style.content_margin_left = 5
 	sort_button.focus_mode = Control.FOCUS_NONE
 	sort_button.add_item("Обычно", 0)
 	sort_button.add_item("А–Я", 1)
@@ -254,7 +311,7 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	bag_area.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bag_area.unequip_requested.connect(func(slot: String) -> void: unequip_requested.emit(slot))
 	bag_area.reorder_requested.connect(_reorder)
-	bag_area.add_theme_stylebox_override("panel", UiStyle.inset(UiStyle.SLOT_BG, Color("343a50"), 6))
+	bag_area.add_theme_stylebox_override("panel", UiStyle.inset(Color("081329c7"), UiStyle.SLOT_EDGE, 6))
 	item_list = GridContainer.new()
 	item_list.columns = GRID_COLUMNS
 	item_list.add_theme_constant_override("h_separation", 3)
@@ -276,7 +333,9 @@ func _build_gear_page(contents: VBoxContainer) -> void:
 	_empty_hint = UiStyle.heading("", 14)
 	_empty_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_child(_empty_hint)
-	hint.add_child(UiStyle.label("Сюда попадут ваши находки и награды", 9, UiStyle.MUTED))
+	_empty_tip = Trim.label("", 11, UiStyle.MUTED)
+	_empty_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_child(_empty_tip)
 
 func show_tab(tab_id: String) -> void:
 	tab = tab_id
@@ -297,32 +356,27 @@ func show_tab(tab_id: String) -> void:
 	if tab == "party" and _skills != null:
 		party_view.populate(_skills.game.crew)
 
-## The front-facing idle frame of the hero's sheet (8 rows of facings).
-func _portrait_region(frame: int) -> Rect2:
-	var sheet := _portrait.atlas
-	if sheet == null:
-		return Rect2(16, 12, 32, 32)
-	var cell := sheet.get_height() / 8
-	var frames := maxi(1, sheet.get_width() / cell)
-	var x := cell * (frame % frames)
-	if cell > 64:
-		return Rect2(x + cell * 0.2, cell * 0.2, cell * 0.6, cell * 0.68)
-	return Rect2(x + 16, 12, 32, 32)
+func _update_preview() -> void:
+	var animated := _swap.button_pressed and not _sprite.chibi_id.is_empty()
+	_portrait_rect.texture = _portrait
+	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_portrait_rect.visible = not animated
+	_swap.icon = _portrait if animated else null
+	_swap.tooltip_text = "Портрет призвания" if animated else "Показать героя в полный рост"
+	_swap.visible = not _sprite.chibi_id.is_empty()
+	# The same idle animation and equipment as in the world. The sprite
+	# uses its feet as the pivot, with the toggle as its local origin.
+	_sprite.position = Vector2(-36, 16) if animated else Vector2(13, 23)
+	_sprite.scale = Vector2.ONE * (1.1 if animated else 0.255)
 
 func set_skills(skills: CombatSkills) -> void:
 	_skills = skills
 
-func _process(delta: float) -> void:
-	if not visible or _portrait == null:
-		return
-	_clock += delta
-	if _clock >= 0.16:
-		_clock = 0.0
-		_frame += 1
-		_portrait.region = _portrait_region(_frame)
-
 func populate(player: PlayerCharacter, filter_index: int, sort_index: int, preferred_order: Array, fallback_names: Dictionary, fallback_descriptions: Dictionary, rarity_names: Dictionary, consumable_ids: Array) -> void:
 	_player = player
+	filter_button.select(filter_index)
+	sort_button.select(sort_index)
 	for id in tab_buttons:
 		(tab_buttons[id] as Button).button_pressed = id == tab
 	if tab == "skills":
@@ -346,6 +400,8 @@ func populate(player: PlayerCharacter, filter_index: int, sort_index: int, prefe
 	available_item_ids.append_array(additional_item_ids)
 	var item_ids: Array[String] = []
 	var counts := [available_item_ids.size(), 0, 0, 0]
+	if favorites.button_pressed:
+		available_item_ids = available_item_ids.filter(func(id: String) -> bool: return player.item_mark(id) == "fav")
 	for item_id in available_item_ids:
 		counts[{"equipment": 1, "consumable": 2}.get(InventoryItemOrder.category(player, item_id, consumable_ids), 3)] += 1
 	for index in category_tabs.size():
@@ -384,10 +440,14 @@ func populate(player: PlayerCharacter, filter_index: int, sort_index: int, prefe
 	_shown = item_ids.duplicate()
 	_empty_bag.visible = item_ids.is_empty()
 	_empty_hint.text = "Сумка пуста" if available_item_ids.is_empty() else "В этой категории пока пусто"
+	_empty_tip.text = "Сюда попадут ваши находки и награды"
+	if favorites.button_pressed:
+		_empty_hint.text = "В избранном пока пусто" if available_item_ids.is_empty() else "Здесь нет избранных предметов"
+		_empty_tip.text = "Нажмите колёсико мыши на предмете, чтобы добавить его в избранное"
 	item_list.modulate.a = 0.2 if item_ids.is_empty() else 1.0
-	bag_caption.text = "СУМКА · %s" % str(CATEGORIES[clampi(filter_index, 0, CATEGORIES.size() - 1)][0]).to_upper()
-	if item_ids.is_empty():
-		bag_caption.text += "  — пусто" if available_item_ids.is_empty() else ""
+	bag_caption.text = "Избранное" if favorites.button_pressed else "Сумка · %s" % str(CATEGORIES[clampi(filter_index, 0, CATEGORIES.size() - 1)][0])
+	if item_ids.is_empty() and not favorites.button_pressed:
+		bag_caption.text = "Сумка · пусто"
 	for item_id in item_ids:
 		var button := InventoryItemButton.new()
 		button.configure(player, item_id, fallback_names, fallback_descriptions, rarity_names, consumable_ids)
@@ -430,16 +490,16 @@ func _populate_doll(player: PlayerCharacter) -> void:
 			detail.text = "%s: %s" % [EquipSlot.NAMES[s], (player.get_item_name(worn) + "   ·   клик или перетащите в сумку — снять") if not worn.is_empty() else empty_line])
 		equipment_list.add_child(button)
 		slot_buttons[slot] = button
-	var sheet := WorldArt.texture("sprites/chibi/%s/idle.png" % player._chibi_id())
-	if sheet != null:
-		if _portrait == null:
-			_portrait = AtlasTexture.new()
-		_portrait.atlas = sheet
-		_portrait.region = _portrait_region(_frame)
-		_portrait_rect.texture = _portrait
+	_portrait = Calling.portrait(player.calling, player.hero_gender)
+	if _sprite.chibi_id != player._chibi_id():
+		_sprite.configure_chibi(player._chibi_id())
+	_sprite.set_calling(player.calling)
+	if _sprite.attire != null:
+		_sprite.attire.show_equipment(player)
+	_update_preview()
 	stats_label.text = player.hero_name
 	stats_label.add_theme_font_size_override("font_size", 11 if player.hero_name.length() > 10 else 14)
-	_level.text = "Уровень %d" % player.level
+	_level.text = "%s  ·  ур. %d" % [Calling.title(player.calling), player.level]
 	_gold.text = str(player.gold)
 	for child in stats_grid.get_children():
 		stats_grid.remove_child(child)
@@ -447,20 +507,20 @@ func _populate_doll(player: PlayerCharacter) -> void:
 	var regen := player._equipped_stat("hp_regen")
 	var lines := [
 		["Здоровье", "%d/%d" % [player.health, player.max_health]], ["Мана", "%d/%d" % [player.mana, player.max_mana]],
-		["Физ. урон", "%d · %s" % [player.get_melee_damage() if not player.has_bow() else player.get_ranged_damage(), str(SkywardGame.WEAPON_PROFILES.get(player.weapon_kind(), {}).get("name", "Меч")).to_lower()]],
+		[str(SkywardGame.WEAPON_PROFILES.get(player.weapon_kind(), {}).get("name", "Оружие")), str(player.get_ranged_damage() if player.has_bow() else player.get_melee_damage())],
 		["Маг. урон", "+%d%%" % roundi((player.get_spell_power_multiplier() - 1.0) * 100.0)],
-		["Крит", "%d%%" % roundi(player.get_crit_chance() * 100.0)], ["Крит. урон", "×%.1f" % player.get_crit_multiplier()],
+		["Крит", "%d%%" % roundi(player.get_crit_chance() * 100.0)], ["Крит. урон", ("×%.1f" % player.get_crit_multiplier()).replace(".", ",")],
 		["Броня", str(player.get_armor())], ["Маг. защ.", str(player.get_resist())],
 		["Блок", ("%d%%" % roundi(player.get_block() * 100.0)) if player.has_shield() else "нет щита"], ["Реген", ("+%d/5с" % regen) if regen > 0 else "—"],
 		["Ловкость", str(player.get_stat("agility"))], ["Воля", str(player.get_stat("will"))],
 		["Сила маг.", str(player.get_stat("power"))], ["Опыт", "%d/%d" % [player.experience, player.experience_to_next]],
 	]
 	for line in lines:
-		var name_label := UiStyle.label(line[0], 7, UiStyle.MUTED)
+		var name_label := Trim.label(line[0], 10, UiStyle.MUTED)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stats_grid.add_child(name_label)
 		var tint: Color = {"Здоровье": Color("ff9c99"), "Мана": Color("88caff"), "Опыт": UiStyle.TEAL}.get(line[0], UiStyle.TEXT)
-		var value_label := UiStyle.label(line[1], 9, tint)
+		var value_label := Trim.label(line[1], 10, tint)
 		value_label.custom_minimum_size = Vector2(42, 0)
 		if stats_grid.get_child_count() % 4 == 1:
 			var gutter := StyleBoxEmpty.new()
@@ -471,8 +531,11 @@ func _populate_doll(player: PlayerCharacter) -> void:
 		value_label.clip_text = true
 		value_label.mouse_filter = Control.MOUSE_FILTER_PASS
 		value_label.tooltip_text = "%s — %s" % line
+		if stats_grid.get_child_count() == 5:
+			value_label.tooltip_text = "Физический урон · %s — %s" % line
 		stats_grid.add_child(value_label)
 	# Old callers read the compact line too.
-	stats_label.tooltip_text = "Сила магии %d (+%d%% урона) · Воля %d · Ловкость %d · Броня %d" % [
+	stats_label.tooltip_text = "%s  ·  %s\nСила магии %d (+%d%% урона) · Воля %d · Ловкость %d · Броня %d" % [
+		player.hero_name, Calling.title(player.calling),
 		player.get_stat("power"), roundi((player.get_spell_power_multiplier() - 1.0) * 100.0),
 		player.get_stat("will"), player.get_stat("agility"), player.get_armor()]
